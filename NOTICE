@@ -1,0 +1,29 @@
+Leafen Drive
+Copyright 2026 Leafen contributors
+
+Leafen Drive is licensed under the GNU Affero General Public License, version
+3 only (AGPL-3.0-only; see LICENSE), as Leafen, which it is built into, is
+(https://github.com/leafen-org/leafen).
+
+What others use to build on it is licensed under the Apache License, Version
+2.0, with that license's text beside it:
+- the connection contracts (contracts/).
+
+A company that wants other terms than the AGPL can get a commercial license
+in a contract directly with Leafen (https://leafen.org/commercial-license).
+
+"Leafen" and the Leafen logo are trademarks. These licenses cover the code,
+not the name and logo; TRADEMARKS.md in Leafen's repository says what you may
+do with them.
+
+The packages and Go modules a build of Leafen takes for it are listed, with
+their licenses and with what is below, in web/notices/THIRD-PARTY-NOTICES.txt
+of Leafen's repository, which goes with every distribution.
+
+Of others' work, this repository holds typefaces. The screens' is Google Sans
+(https://github.com/googlefonts/googlesans), cut to Latin and named Drive UI
+Sans, under the SIL Open Font License 1.1. Its license and its makers' word on
+their trademarks are beside it (drive-web/src/vendor/google-sans-14.000).
+Typed signatures are written in Caveat, Nanum Pen Script, Yomogi and Long Cang,
+each file as published at https://github.com/google/fonts, only packed, under
+the same license, with its own copy of it beside it (drive/signing/hands).

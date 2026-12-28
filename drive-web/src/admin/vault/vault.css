@@ -1,0 +1,18 @@
+/* The console's retention rules and legal matters. */
+.vault-form input:not([type="checkbox"], [type="radio"]), .vault-form select { width: 100%; box-sizing: border-box; }
+.vault-days { display: grid; gap: 6px; color: var(--muted); }
+.vault-then { color: var(--muted); }
+.vault-agree { padding: 12px; border-radius: 4px; background: var(--accent-soft); }
+.vault-settings { padding: 20px 24px 24px; }
+.vault-search { display: grid; min-width: 0; }
+.vault-saved { display: flex; align-items: center; gap: 12px; padding: 16px 24px 0; color: var(--muted); }
+.ac-form.vault-ask { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); max-width: none; align-items: end; padding: 20px 24px; border-bottom: 1px solid var(--line); }
+.vault-ask .vault-whom, .vault-ask .vault-terms, .vault-ask .ac-refused { grid-column: 1 / -1; }
+.vault-ask .ac-refused { margin: 0; }
+.vault-whom { display: grid; gap: 12px; }
+.vault-acts { display: flex; gap: 8px; grid-column: 1 / -1; justify-content: flex-end; }
+/* A file's name and its owner share what room the others leave, so that none of those is cut under the row's button. */
+.vault-search .ac-table :is(th, td) { padding-inline: 8px; }
+.vault-search .ac-table :is(th, td):first-child { padding-inline-start: 24px; }
+.ac-table :is(.vault-name, .vault-owner) { width: 60%; min-width: 140px; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ac-table .vault-owner { width: 40%; min-width: 110px; }

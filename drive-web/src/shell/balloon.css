@@ -1,0 +1,12 @@
+/* A few words that point at something (Balloon.tsx): round, in the accent, its point 8 out of it. */
+.balloon {
+  position: fixed; z-index: 19; display: flex; align-items: flex-start; gap: 12px; box-sizing: border-box; max-width: calc(100vw - 24px); padding: 12px 16px; border-radius: 12px;
+  background: var(--accent); color: var(--on-accent); font-size: 14px; line-height: 20px; box-shadow: 0 2px 6px var(--shade-15), 0 6px 20px var(--shade-15);
+}
+.balloon.under { z-index: 26; }
+.balloon.beside { transform: translateY(-50%); }
+.balloon::before { content: ""; position: absolute; width: 16px; height: 8px; background: inherit; }
+.balloon.under::before { top: -8px; inset-inline-start: calc(var(--at) - 8px); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.balloon.beside::before { top: calc(50% - 8px); inset-inline-start: -8px; width: 8px; height: 16px; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+:dir(rtl) > .balloon.beside::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.balloon > button { flex: none; align-self: flex-end; color: inherit; font-weight: 500; }

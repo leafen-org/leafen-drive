@@ -1,0 +1,70 @@
+/* The uploads panel. */
+.uploads { width: 360px; max-width: calc(100vw - 48px); background: var(--panel); border-radius: 16px 16px 0 0; box-shadow: 0 4px 16px var(--shade-25); overflow: hidden; }
+/* Folded to its head, 20 narrower. */
+.uploads:has(> .uploads-head:only-child) { width: 340px; }
+/* Its head: 54 high, its count 16/24 500, 18px in, its buttons 40 across side by side, 5 from its end, their marks in a heavier line. */
+.uploads-head {
+  display: flex; align-items: center; min-height: 54px; padding-block: 7px; padding-inline: 18px 5px; background: var(--bg); font-size: 16px; line-height: 24px;
+  font-weight: 500;
+}
+.uploads-head > .icon-button { flex: none; color: var(--text); }
+.uploads-head .icon { stroke: currentColor; stroke-width: 7px; stroke-linejoin: round; }
+/* A thin scroll bar, as the lists have. */
+.uploads-list { max-height: 240px; overflow-y: auto; }
+.uploads-list::-webkit-scrollbar { width: 8px; }
+.uploads-list::-webkit-scrollbar-thumb { border-radius: 4px; background: var(--scroll-thumb); }
+/* A line: 51 high, its kind's mark 16 across and 19 in, its name at 53, what is said of it 8 before its button, which is 40 across and
+   5 from the end. One pointed at is tinted. */
+.upload-row { display: flex; align-items: center; gap: 8px; min-height: 51px; padding-block: 0 1px; padding-inline: 19px 5px; line-height: 20px; }
+/* One canceled has no button, and is 47. */
+.upload-row.cancelled { min-height: 47px; }
+.upload-row > .kind-icon { margin-inline-end: 10px; }
+.upload-row:hover { background: var(--hover); }
+.upload-row > .icon-button { flex: none; color: var(--text); }
+/* Why one failed stands under its name, whole: a press reaches no tooltip. */
+.upload-said { display: grid; min-width: 0; }
+.upload-row:has(.upload-why) { padding-block: 8px; }
+.upload-why { color: var(--muted); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.upload-row > .error-text { flex: none; margin-inline-end: 12px; }
+.uploads-strip { display: flex; align-items: center; gap: 13px; min-height: 30px; padding-inline: 19px 25px; background: var(--search); color: var(--muted); line-height: 30px; }
+.uploads-strip .text-button { padding: 0; border-radius: 4px; font-weight: 400; }
+/* A long name has the room what is said of it leaves, a few letters at the least; only then is that cut. A short one is as wide as it
+   is, what is said of it right after. */
+.upload-row > .file-name { flex: 1000 0 72px; min-width: 0; max-width: max-content; }
+.upload-row.running .file-name { color: var(--muted); }
+.upload-row.running .kind-icon { opacity: 0.4; }
+.upload-count { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+.upload-row > .upload-trouble { color: var(--danger); }
+.upload-trouble + .icon-button { margin-inline-start: -8px; }
+/* What didn't go: each its name over why, the window's list scrolling by itself. */
+.dialog.dialog-problems { width: min(480px, calc(100vw - 32px)); }
+.upload-problems { display: grid; gap: 12px; max-height: min(320px, 50vh); margin: 0; padding: 4px 0; overflow-y: auto; list-style: none; line-height: 20px; }
+.upload-problems > li { display: grid; content-visibility: auto; contain-intrinsic-size: auto 40px; overflow-wrap: anywhere; }
+.upload-row > .upload-ring { position: relative; color: transparent; }
+.upload-ring::before {
+  content: ""; position: absolute; inset: 10px; border-radius: 50%; background: conic-gradient(var(--accent) var(--sent), var(--line) 0);
+  mask: radial-gradient(circle at center, transparent 7px, var(--text) 7.5px);
+}
+.upload-apart { opacity: 0; }
+.upload-row:hover .upload-apart, .upload-apart:focus-visible { opacity: 1; }
+@media (hover: none), (pointer: coarse) { .upload-apart { opacity: 1; } }
+.upload-row:hover > .upload-ring, .upload-row > .upload-ring:focus-visible { color: var(--text); }
+/* A zip being made has no measure yet: a quarter of the ring turns. */
+.download-ring { --sent: 25%; }
+.download-ring::before { animation: download-turn 1s linear infinite; }
+@keyframes download-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .download-ring::before { animation: none; } }
+/* A zip made ready is marked done where its ring turned. */
+.download-done { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; color: var(--done); }
+/* Read by now, the box goes down off the page; a line gone before the others closes up, and the box with it (files/downloads.ts times it). */
+.downloads { transition: translate 0.3s ease-in; }
+.downloads.going-off { translate: 0 100%; }
+.downloads:not(.going-off) .download-row.going-off {
+  min-height: 0; height: 0; padding-block: 0; overflow: hidden; opacity: 0; transition: min-height 0.3s ease-in, opacity 0.3s ease-in;
+}
+@media (prefers-reduced-motion: reduce) { .downloads, .downloads .download-row.going-off { transition: none; } }
+/* Done, the mark; the line pointed at, or its button with the keyboard, shows where the button leads in its place. */
+.upload-row > .upload-done { color: var(--done); }
+.upload-done > .icon:last-child, .upload-row:hover .upload-done > .icon:first-child, .upload-done:focus-visible > .icon:first-child { display: none; }
+.upload-row:hover > .upload-done, .upload-row > .upload-done:focus-visible { color: var(--text); }
+.upload-row:hover .upload-done > .icon:last-child, .upload-done:focus-visible > .icon:last-child { display: block; }

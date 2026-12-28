@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "name": "drive-log",
+  "readers": [
+    { "goDir": "drive", "goPackage": "drive", "methods": ["activities.list"] },
+    { "goDir": "../internal/directory/v1", "goPackage": "v1", "records": ["LogActivities"], "answers": true, "methods": ["activities.list"] }
+  ],
+  "methods": [
+    { "goName": "activitiesList", "tsName": "list", "name": "activities.list", "http": { "method": "GET", "path": "/drive/admin/reports/v1/activity/users/{userKey}/applications/{applicationName}" }, "answer": "LogActivities" }
+  ],
+  "records": [
+    {
+      "goName": "logActivitiesWire",
+      "tsName": "LogActivities",
+      "about": "A page of the drive's log, as Google's Admin SDK Reports API answers\nactivities.list: the newest first. applicationName is drive, what people did\nwith files, or rules, what the data protection rules found and did; the\ndirectory the drive mounts answers its own, admin, what administrators changed,\nin the same records. Their fields are in the order the directory writes them,\nby name, but for an event's and a parameter's, which it writes as it keeps\nthem.",
+      "fields": [
+        { "goName": "AddressesHidden", "jsonName": "addressesHidden", "goType": "bool", "tsType": "boolean", "optional": true, "about": "Leafen's: whoever asks came from an address everyone behind the same port\nmapping has, a container network's, so the log's addresses would tell no one\nfrom another." },
+        { "goName": "Items", "jsonName": "items", "goType": "[]logActivityWire", "tsType": "LogActivity[]" },
+        { "goName": "Kind", "jsonName": "kind", "goType": "string", "tsType": "\"admin#reports#activities\"" },
+        { "goName": "NextPageToken", "jsonName": "nextPageToken", "goType": "string", "tsType": "string", "optional": true }
+      ]
+    },
+    {
+      "goName": "logActivityWire",
+      "tsName": "LogActivity",
+      "fields": [
+        { "goName": "Actor", "jsonName": "actor", "goType": "logActorWire", "tsType": "LogActor" },
+        { "goName": "Events", "jsonName": "events", "goType": "[]logEventWire", "tsType": "LogEvent[]" },
+        { "goName": "ID", "jsonName": "id", "goType": "logActivityIDWire", "tsType": "LogActivityId" },
+        { "goName": "IPAddress", "jsonName": "ipAddress", "goType": "string", "tsType": "string", "optional": true, "about": "Where it was done from, kept from when an administrator turned that on\n(the setting directory.log_addresses) and told to one signed in, never to a\nkey; actorIpAddress asks for one's alone. The rules' log keeps none." },
+        { "goName": "IPAddressHidden", "jsonName": "ipAddressHidden", "goType": "bool", "tsType": "boolean", "optional": true, "about": "Leafen's: the address is a container network's, the same for everyone behind\nits port mapping." },
+        { "goName": "Kind", "jsonName": "kind", "goType": "string", "tsType": "\"admin#reports#activity\"" }
+      ]
+    },
+    {
+      "goName": "logActivityIDWire",
+      "tsName": "LogActivityId",
+      "fields": [
+        { "goName": "ApplicationName", "jsonName": "applicationName", "goType": "string", "tsType": "string", "about": "drive or rules, or admin, the directory's." },
+        { "goName": "CustomerID", "jsonName": "customerId", "goType": "string", "tsType": "string" },
+        { "goName": "Time", "jsonName": "time", "goType": "string", "tsType": "string" },
+        { "goName": "UniqueQualifier", "jsonName": "uniqueQualifier", "goType": "string", "tsType": "string" }
+      ]
+    },
+    {
+      "goName": "logActorWire",
+      "tsName": "LogActor",
+      "fields": [
+        { "goName": "CallerType", "jsonName": "callerType", "goType": "string", "tsType": "string", "about": "USER, themselves; KEY, by a key of theirs; or the ID of the app that did it." },
+        { "goName": "DisplayName", "jsonName": "displayName", "goType": "string", "tsType": "string", "about": "Leafen's: the person's name in the drive, where they are a member." },
+        { "goName": "Email", "jsonName": "email", "goType": "string", "tsType": "string" },
+        { "goName": "ProfileID", "jsonName": "profileId", "goType": "string", "tsType": "string" }
+      ]
+    },
+    {
+      "goName": "logEventWire",
+      "tsName": "LogEvent",
+      "fields": [
+        { "goName": "Type", "jsonName": "type", "goType": "string", "tsType": "string", "about": "access or acl_change of the drive's, the group of the Reports API's\nadmin events (ORG_SETTINGS…) of the directory's." },
+        { "goName": "Name", "jsonName": "name", "goType": "string", "tsType": "string" },
+        { "goName": "Parameters", "jsonName": "parameters", "goType": "[]logParameterWire", "tsType": "LogParameter[]" }
+      ]
+    },
+    {
+      "goName": "logParameterWire",
+      "tsName": "LogParameter",
+      "about": "One of what the event was done to and with, by the Reports API's names\n(doc_id, doc_title, owner, old_value…): only those it has.",
+      "fields": [
+        { "goName": "Name", "jsonName": "name", "goType": "string", "tsType": "string" },
+        { "goName": "Value", "jsonName": "value", "goType": "string", "tsType": "string" }
+      ]
+    },
+    {
+      "goName": "logConditionsWire",
+      "tsName": "LogConditions",
+      "about": "Leafen's: what the parameter conditions of activities.list takes, as JSON,\nwhich the events answered meet beside the other parameters: one test, or an\nop over some, groups at most three levels inside one another and fifty tests\nin all.",
+      "fields": [
+        { "goName": "Op", "jsonName": "op", "goType": "string", "tsType": "\"and\" | \"or\"", "optional": true },
+        { "goName": "Of", "jsonName": "of", "goType": "[]logConditionsWire", "tsType": "LogConditions[]", "optional": true },
+        { "goName": "Test", "jsonName": "test", "goType": "*logTestWire", "tsType": "LogTest", "optional": true }
+      ]
+    },
+    {
+      "goName": "logTestWire",
+      "tsName": "LogTest",
+      "about": "One condition of an event.",
+      "fields": [
+        { "goName": "Field", "jsonName": "field", "goType": "string", "tsType": "string", "about": "What is asked of: a parameter of the event by its name (doc_id, doc_title,\nowner, new_owner, target_user, visibility, old_visibility, shared_drive_id;\nrule_id and severity of the rules' log), event_name, actor (an address or an\nID), caller, ip_address, or time." },
+        { "goName": "Operator", "jsonName": "operator", "goType": "string", "tsType": "\"is\" | \"is_not\" | \"contains\" | \"not_contains\" | \"after\" | \"before\"", "about": "contains and not_contains are doc_title's, after and before time's, which\nhas no other." },
+        { "goName": "Value", "jsonName": "value", "goType": "string", "tsType": "string" }
+      ]
+    }
+  ]
+}

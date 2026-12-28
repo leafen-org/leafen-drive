@@ -1,0 +1,30 @@
+/* An item in a list whose kind says more than a name and a date. */
+
+/* A shortcut whose item is in the trash, deleted or out of reach. */
+.file-row.broken, .tile.broken { color: var(--muted); }
+.file-row.broken:not(.selected, :hover), .tile.broken:not(.selected, :hover) { background: color-mix(in srgb, var(--bg) 55%, transparent); }
+.broken .file-name, .broken .tile-name { color: var(--muted); font-weight: 400; }
+.broken .kind-icon { filter: grayscale(1); opacity: 0.7; }
+.cell.broken-note { gap: 8px; color: var(--text); }
+.cell.broken-note > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cell.broken-note > .text-button { flex: none; }
+.cell.broken-note .text-button, .tile-broken .text-button { min-height: 32px; padding: 0 12px; }
+.tile-broken { display: grid; justify-items: center; gap: 8px; padding: 12px; color: var(--muted); text-align: center; }
+
+
+/* Items being dragged (carried.ts): faint where they are, and the card carried in their stead, 220 by 48, on a pile of others where they are several. */
+.file-row.carried, .tile.carried { opacity: 0.6; }
+.drag-card {
+  position: fixed; z-index: -1; inset-block-start: 0; inset-inline-start: -400px; box-sizing: border-box; width: 240px; padding: 10px;
+  color: var(--text); font-size: 14px; line-height: 20px;
+}
+.drag-card-face, .drag-card.several::before {
+  box-sizing: border-box; width: 220px; height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+.drag-card-face { position: relative; display: flex; align-items: center; gap: 12px; padding-inline: 14px; }
+.drag-card-face > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drag-card.several::before { content: ""; position: absolute; inset-block-start: 14px; inset-inline-start: 14px; }
+.drag-card-count {
+  position: absolute; inset-block-start: 0; inset-inline-end: 0; box-sizing: border-box; min-width: 22px; height: 22px; padding-inline: 6px; border-radius: 11px;
+  background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 500; line-height: 22px; text-align: center;
+}

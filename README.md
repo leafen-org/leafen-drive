@@ -3,8 +3,7 @@
 <h1 align="center">Leafen Drive</h1>
 
 <p align="center"><b>The open-source Google Drive alternative.</b><br>
-Made to let you bring your Google Drive and keep using it the way you do now.<br>
-Every feature free.</p>
+Made to let you bring your Google Drive and keep using it the way you do now.</p>
 
 <p align="center"><sub>Version 0.11.0 · comes with Leafen 1.0.0</sub></p>
 
@@ -17,25 +16,25 @@ Every feature free.</p>
 
 <p align="center"><img src="assets/tour.webp" alt="The drive in use: a list of folders and of Word, PowerPoint, Excel and Hangul files, a spreadsheet dragged into the Finance folder, and that folder opened with the spreadsheet inside" width="800"></p>
 
-A drive for each person, shared drives for each team, and a share window that says who can open what. The files are on your server's own disk. Anyone who has kept files online will find their way around.
+## Why Leafen Drive?
 
-## What is Leafen?
+📁 **You already know how to use it.**<br>
+A drive for each person, shared drives for each team, and a share window that says who can open what.
 
-<p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/whole-short-dark.webp">
-  <img src="assets/whole-short-light.webp" alt="Leafen at the top, and its apps below it: Pages, Messenger, Drive, Office, File Collection, Team Quiz, Approvals and Daily Briefing, then rows of games, fading out toward the bottom" width="760">
-</picture></p>
+🔓 **No paid plan.**<br>
+Every feature is free and open source, enterprise ones like data protection rules included.
 
-Every kind of app, in one place you run yourself: notes, chat, files, documents, and a dozen games. One account opens them all, for you alone or for a whole company. Your AI agents work in them too, and every feature is free.
+🚚 **What you have comes with you.**<br>
+Drop a folder with everything inside it, or give it the ZIP from Google Takeout. [How to move](#moving-from-google-drive)
 
-<p align="center">
-  <a href="https://github.com/leafen-org/leafen">Pages</a> ·
-  <a href="https://github.com/leafen-org/leafen-messenger">Messenger</a> ·
-  <b>Drive</b> ·
-  <a href="https://github.com/leafen-org/leafen-office">Office</a> ·
-  <a href="https://github.com/leafen-org/apps"><b>All the apps</b></a><br>
-  <sub>A new server starts with Pages. Turn on the others from its start screen.</sub>
-</p>
+📄 **Your files stay the files they were.**<br>
+Nothing is converted: Word, Excel and PowerPoint files keep their own formats, and other programs open them as before.
+
+🔎 **It finds the words inside them.**<br>
+Search reads documents, spreadsheets, presentations and PDFs.
+
+🏠 **They stay in your hands.**<br>
+The files are on the disk of a computer or a server of your own.
 
 ## Get started
 
@@ -48,6 +47,24 @@ docker compose exec leafen leafen setup link
 ```
 
 The last line prints the address to open. Press **Drive** on the start screen, then **Turn on**. More is in the [install guide](https://github.com/leafen-org/leafen/blob/main/docs/install.md).
+
+## What is Leafen?
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/whole-work-dark.webp">
+  <img src="assets/whole-work-light.webp" alt="Leafen at the top, and its apps below it: Pages, Messenger, Drive, Office, File Collection, Team Quiz, Approvals and Daily Briefing. Under them, faint, five being made: Calendar, Booking, Monitoring, Web Alerts and Signage" width="760">
+</picture></p>
+
+Every kind of app, in one place you run yourself: notes, chat, files and documents. One account opens them all, for you alone or for a whole company. Your AI agents work in them too, and every feature is free.
+
+<p align="center">
+  <a href="https://github.com/leafen-org/leafen">Pages</a> ·
+  <a href="https://github.com/leafen-org/leafen-messenger">Messenger</a> ·
+  <b>Drive</b> ·
+  <a href="https://github.com/leafen-org/leafen-office">Office</a> ·
+  <a href="https://github.com/leafen-org/apps"><b>All the apps</b></a><br>
+  <sub>A new server starts with Pages. Turn on the others from its start screen. The faint ones are being made.</sub>
+</p>
 
 ## See it in use
 

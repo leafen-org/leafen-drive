@@ -2,6 +2,7 @@
 // a unit below, move it, or edit and delete it, each asked in a window of its
 // own.
 import { useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { fieldEnter } from "@leafen/shared-web/fieldKeyBoundary";
 import { startOf } from "@leafen/shared-web/readingSides";
 import { Dialog } from "../dialogs/Dialog";
@@ -72,13 +73,13 @@ export function OrgUnits({ data, reload, notify }: ScreenProps) {
         { label: t("admin.edit"), onSelect: () => setDoing({ unit: menu.unit, what: "edit" }) },
         { label: t("admin.delete"), disabled: menu.unit.orgUnitPath === "/", onSelect: () => setDoing({ unit: menu.unit, what: "remove" }) },
       ]} />}
-      {doing && <UnitDialog data={data} doing={doing} close={() => setDoing(null)} failed={failed(notify, { failedPrecondition: "admin.unit.notEmpty" })} done={(word, under) => {
+      <Boxes>{doing && <UnitDialog data={data} doing={doing} close={() => setDoing(null)} failed={failed(notify, { failedPrecondition: "admin.unit.notEmpty" })} done={(word, under) => {
         setDoing(null);
         if (under) show(under);
         notify(word);
         // A drive in a unit is named by where the unit is; the top one's name is the organization's, the server's.
         reload("units", "overview", "policies", "drives", "organization");
-      }} />}
+      }} />}</Boxes>
     </>
   );
 }

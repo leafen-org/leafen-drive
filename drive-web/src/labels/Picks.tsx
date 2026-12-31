@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { fieldEnter, imeComposing } from "@leafen/shared-web/fieldKeyBoundary";
+import { foundByName, soNamedFirst } from "@leafen/shared-web/soNamed";
 import { sidesOf } from "@leafen/shared-web/readingSides";
 import { t } from "../i18n";
 import { Icon, type IconName } from "../icons";
@@ -108,7 +109,8 @@ export function PickBox({ label, plain, required, missing, options, picked, most
   const many = most > 1;
   const full = picked.length >= most;
   const asked = typed.trim().toLowerCase();
-  const found = options.filter((option) => (!many || !picked.some((one) => one.id === option.id)) && (setText || !asked || option.name.toLowerCase().includes(asked)));
+  const left = options.filter((option) => !many || !picked.some((one) => one.id === option.id));
+  const found = setText ? soNamedFirst(left, typed, (option) => [option.name, option.note]) : foundByName(left, typed, (option) => option.name);
   const offered = none && !asked ? [EMPTY, ...found] : found;
   // It opens at what is picked, of a list that shows it.
   useEffect(() => setAt(typed || many ? 0 : Math.max(0, offered.findIndex((option) => option.id === picked[0]?.id))), [typed, open]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -4,6 +4,7 @@
 // and the head hidden on asking. One its owner keeps from being downloaded
 // isn't shown here, as it is shown only to those who sign in.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Boxes, BoxFaultSaid } from "@leafen/shared-web/boxFault";
 import { aheadKey, backKey } from "@leafen/shared-web/readingSides";
 import { linkTo, type DriveFile } from "../api";
 import { useAskedFirst } from "../files/risky";
@@ -28,7 +29,7 @@ import { useSwipe } from "../preview/useSwipe";
 import { PreviewShortcuts } from "../preview/PreviewShortcuts";
 import { TextView } from "../preview/TextView";
 import { useCommenting } from "../preview/useCommenting";
-import { useCoverClosed } from "../preview/overPage";
+import { useCover } from "../preview/overPage";
 import { usePages } from "../preview/usePages";
 import type { Failure } from "../preview/viewer";
 import { detailsCover } from "../state";
@@ -131,11 +132,7 @@ export function LinkFile({ file, onClose, previous, next, stepped = false }: {
   const [print, printing] = usePrinting(mayTake && tools.print === true ? file : null, shown, (error) => setSaid(saidOf(error)));
 
   // What Back closes before the file opened over its folder, as the preview does (Preview.tsx).
-  useCoverClosed(() => {
-    const close = detailsCover() && film.pane ? () => setPart(null) : talk.up ? talk.putAway : null;
-    close?.();
-    return close !== null;
-  });
+  useCover(detailsCover() && film.pane ? () => setPart(null) : talk.up ? talk.putAway : null);
 
   const keys = (event: KeyboardEvent) => {
     const target = event.target instanceof HTMLElement ? event.target : null;
@@ -212,7 +209,7 @@ export function LinkFile({ file, onClose, previous, next, stepped = false }: {
         onHide={() => setHeadHidden(!headHidden)} hidden={headHidden} />
       {said && <p className="pv-risk" role="alert"><Icon name="warning" size={18} /> {t("toast.failed", { message: said })}</p>}
       <Notes risk={null} held={heldSaid} />
-      {find && tools.find && <FindBar doc={() => doc.current} pdf={pdf} drawn={drawn} starts={findStarts(shown)} ask={findAsk} onClose={() => setFind(false)} />}
+      <Boxes>{find && tools.find && <FindBar doc={() => doc.current} pdf={pdf} drawn={drawn} starts={findStarts(shown)} ask={findAsk} onClose={() => setFind(false)} />}</Boxes>
       <div className="pv-body">
         {pdf && !broken && <PdfThumbs pdf={pdf} at={pages?.at ?? 0} onGo={goPage} shown={thumbs} onShow={setThumbsShown} pane={!paneAway} onPane={(on) => setPaneAway(!on)} />}
         <div className={`pv-stage${paged(shown) ? " paged" : ""}${fillsStage(shown) && !broken ? " filled" : ""}${zoom > 100 && shown === "image" ? " movable" : ""}`} ref={stage} tabIndex={-1} role="region" aria-label={t("preview.showing", { name: file.name })}
@@ -244,11 +241,11 @@ export function LinkFile({ file, onClose, previous, next, stepped = false }: {
                 )))}
               </div>
             </div>
-            {talk.beside && <CommentCards {...cards} />}
+            {talk.beside && <CommentCards key={talk.back} {...cards} />}
           </div>
         </div>
-        {talk.up && <CommentSheet {...cards} onClose={talk.putAway} />}
-        {film.pane && <div className="pv-side">{film.pane}</div>}
+        <Boxes>{talk.up && <CommentSheet key={talk.back} {...cards} onClose={talk.putAway} />}</Boxes>
+        {film.pane && <div className="pv-side"><Boxes>{film.pane}</Boxes></div>}
       </div>
       {previous && !full && (
         <button className="pv-step previous" aria-label={t("preview.previous")} title={t("preview.previous")} onClick={previous}>
@@ -261,11 +258,13 @@ export function LinkFile({ file, onClose, previous, next, stepped = false }: {
         </button>
       )}
     </div>
-    <div className="toasts" role="status">{done && <div className="toast"><span className="grow">{done}</span></div>}</div>
-    {keysShown && <PreviewShortcuts signedOut onClose={() => setKeysShown(false)} />}
-    {reporting && <LinkReport file={file} onClose={() => setReporting(false)} />}
+    <div className="toasts" role="status">{done && <div className="toast"><span className="grow">{done}</span></div>}<BoxFaultSaid part="Drive" className="toast" /></div>
+    <Boxes>
+    <Boxes>{keysShown && <PreviewShortcuts signedOut onClose={() => setKeysShown(false)} />}</Boxes>
+    <Boxes>{reporting && <LinkReport file={file} onClose={() => setReporting(false)} />}</Boxes>
     {asking}
     {printing}
+    </Boxes>
     </>
   );
 }

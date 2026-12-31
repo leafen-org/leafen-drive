@@ -155,6 +155,9 @@ func (api *API) copyForSigner(ctx context.Context, q querier, userID, fileID str
 	kind := pdfType
 	made, err := api.insertFile(ctx, q, signer, metadata{fileChangeWire: fileChangeWire{Name: &name, MimeType: &kind, Parents: []string{signer.rootFolderID}}, unseen: true}, signed.content(pdfType))
 	if err == nil {
+		err = cameAsWell(ctx, q, fileID, made)
+	}
+	if err == nil {
 		err = api.roomFor(ctx, q, signer, made, signed.size)
 	}
 	var refused *apiError

@@ -354,6 +354,11 @@ func archiveZone(request *http.Request) *time.Location {
 // zipOutAt is zipOut with the entries' paths given, as each part of an export
 // takes them from the whole export.
 func (api *API) zipOutAt(ctx context.Context, response http.ResponseWriter, entries []*zipEntry, paths map[string]string, zone *time.Location, fileName, top, missedName string) {
+	response, done, held := servedfiles.Hold(ctx, response)
+	if !held {
+		return
+	}
+	defer done()
 	response.Header().Set("Content-Type", "application/zip")
 	response.Header().Set("Content-Disposition", servedfiles.Disposition("attachment", fileName))
 	response.Header().Set("X-Content-Type-Options", "nosniff")

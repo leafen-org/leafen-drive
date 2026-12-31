@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -124,8 +125,7 @@ func (api *API) restoreWhere(response http.ResponseWriter, request *http.Request
 		writeFailure(response, err)
 		return
 	}
-	restored, left, err := of.inTurns(request.Context(), `SELECT id, COALESCE(parent_id, '') FROM purged_files WHERE `+condition+`
-		AND purged_time >= ? AND purged_time <= ? ORDER BY purged_time, purge_root, purge_depth`, of.owner+of.drive, from, to)
+	restored, left, err := of.inTurns(request.Context(), condition+` AND purged_time >= ? AND purged_time <= ?`, of.owner+of.drive, from, to)
 	if err == nil {
 		// What others own that was in a folder of these goes back in it.
 		err = api.putBackRestored(request.Context())
@@ -154,15 +154,20 @@ type bringing struct {
 	// asBefore gives them back shared as they were: an app's own, as its data
 	// goes back to that time (RestorePlace).
 	asBefore bool
+	// asked is the condition of purged_files that names what comes back (inTurns),
+	// "" for any by its ID, and with what it takes.
+	asked string
+	with  []any
 }
 
-// inTurns puts the items a query names back — each with the folder it was
-// in —, parents before what they held (foldersFirst), restoreTurn of them in
-// each short write, and says how many came back, and how many are left where
-// the storage limit stopped it; one that is back already is left as it is.
-func (of bringing) inTurns(ctx context.Context, query string, args ...any) (restored, left int, err error) {
+// inTurns puts the items a condition of purged_files names back, parents
+// before what they held (foldersFirst), restoreTurn of them in each short
+// write, and says how many came back, and how many are left where the storage
+// limit stopped it; one that is back already is left as it is.
+func (of bringing) inTurns(ctx context.Context, condition string, args ...any) (restored, left int, err error) {
 	db := of.api.store.DB()
-	ids, err := foldersFirst(ctx, db, query, args...)
+	of.asked, of.with = ` AND (`+condition+`)`, args
+	ids, err := foldersFirst(ctx, db, `SELECT id, COALESCE(parent_id, '') FROM purged_files WHERE `+condition+` ORDER BY purged_time, purge_root, purge_depth`, args...)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -256,6 +261,20 @@ func idsOf(ctx context.Context, q querier, query string, args ...any) ([]string,
 	return ids, rows.Err()
 }
 
+// deletedOnce is the row of purged_files that comes back by an ID, the first
+// asked for. A client could once give a deleted item's ID to a new one, someone
+// else's too (usedID): of what is kept by an ID two items had, one's own is what
+// came after the other went, till it went itself. What people kept about them
+// (purged_rows) says nothing of which it was, and stays as it is for good, the ID
+// marked so there as the first of the two comes back.
+const deletedOnce = `SELECT f.rowid, f.parent_id, f.drive_id, f.owner_id, COALESCE(f.size, 0) + f.kept_bytes,
+	COALESCE((SELECT MAX(other.purged_time) FROM purged_files other WHERE other.id = f.id AND other.rowid <> f.rowid AND other.purged_time < f.purged_time), ''),
+	CASE WHEN EXISTS (SELECT 1 FROM purged_files other WHERE other.id = f.id AND other.rowid <> f.rowid) THEN f.purged_time ELSE '~' END,
+	EXISTS (SELECT 1 FROM purged_rows r WHERE r.file_id = f.id AND r.source = '` + hadByTwo + `')
+	FROM purged_files f WHERE f.id = ?`
+
+const hadByTwo = "had by two"
+
 // putBack puts purged items back, in the order given, and says how many came
 // back, and how many it went through: fewer than given where the next is past
 // the storage limit.
@@ -275,13 +294,18 @@ func (of bringing) putBack(ctx context.Context, q querier, ids []string) (back, 
 			selected[at] = "?"
 		}
 	}
-	insert := `INSERT INTO files (` + strings.Join(columns, ", ") + `) SELECT ` + strings.Join(selected, ", ") + ` FROM purged_files WHERE id = ?`
-	sharing := `INSERT INTO permissions SELECT * FROM purged_permissions WHERE file_id = ?`
+	insert := `INSERT INTO files (` + strings.Join(columns, ", ") + `) SELECT ` + strings.Join(selected, ", ") + ` FROM purged_files WHERE rowid = ?`
+	const (
+		made    = ` WHERE file_id = ? AND created_time >= ? AND created_time <= ?`
+		replies = ` WHERE comment_id IN (SELECT id FROM purged_comments` + made + `)`
+		came    = ` WHERE file_id = ? AND received_time >= ? AND received_time <= ?`
+	)
+	sharing := []string{`INSERT INTO permissions SELECT * FROM purged_permissions` + made, `DELETE FROM purged_permissions` + made}
 	if !of.asBefore {
 		// What a hold keeps for whom it was shared with it goes on keeping (sharedWith).
-		sharing = `DELETE FROM purged_permissions WHERE file_id = ? AND NOT EXISTS (SELECT 1 FROM vault_holds)`
+		sharing = []string{`DELETE FROM purged_permissions` + made + ` AND NOT EXISTS (SELECT 1 FROM vault_holds)`}
 	}
-	var restored []string
+	var restored, alone []string
 	open := map[string]bool{}
 	for at, id := range ids {
 		var there bool
@@ -292,13 +316,15 @@ func (of bringing) putBack(ctx context.Context, q querier, ids []string) (back, 
 			continue
 		}
 		var parent, drive, owner sql.NullString
-		var bytes int64
-		if err := q.QueryRowContext(ctx, `SELECT parent_id, drive_id, owner_id, COALESCE(size, 0) + kept_bytes FROM purged_files WHERE id = ?`, id).
-			Scan(&parent, &drive, &owner, &bytes); err != nil {
+		var row, bytes int64
+		var since, until string
+		var two bool
+		if err := q.QueryRowContext(ctx, deletedOnce+of.asked+` ORDER BY f.purged_time, f.rowid LIMIT 1`, append([]any{id}, of.with...)...).
+			Scan(&row, &parent, &drive, &owner, &bytes, &since, &until, &two); err != nil {
 			return 0, 0, err
 		}
 		if used += bytes; limited && bytes > 0 && used > limit {
-			return len(restored), at, putBackRows(ctx, q, restored)
+			return len(restored), at, putBackRows(ctx, q, alone)
 		}
 		top := drive
 		if !drive.Valid {
@@ -314,26 +340,25 @@ func (of bringing) putBack(ctx context.Context, q querier, ids []string) (back, 
 		} else if !stays {
 			parent = top
 		}
-		if _, err := q.ExecContext(ctx, insert, parent, id); err != nil {
+		if _, err := q.ExecContext(ctx, insert, parent, row); err != nil {
+			return 0, 0, err
+		}
+		for _, statement := range slices.Concat([]string{`INSERT INTO revisions SELECT * FROM purged_revisions` + came, `DELETE FROM purged_revisions` + came}, sharing, []string{
+			`INSERT INTO comments SELECT * FROM purged_comments` + made,
+			`INSERT INTO comment_replies SELECT * FROM purged_comment_replies` + replies,
+			`DELETE FROM purged_comment_replies` + replies,
+			`DELETE FROM purged_comments` + made}) {
+			if _, err := q.ExecContext(ctx, statement, id, since, until); err != nil {
+				return 0, 0, err
+			}
+		}
+		if _, err := q.ExecContext(ctx, `DELETE FROM purged_files WHERE rowid = ?`, row); err != nil {
 			return 0, 0, err
 		}
 		for _, statement := range []string{
 			`UPDATE files SET trashed = 0, explicitly_trashed = 0, trashed_time = NULL, returned_time = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
-			`INSERT INTO revisions SELECT * FROM purged_revisions WHERE file_id = ?`,
-			sharing,
-			`INSERT INTO comments SELECT * FROM purged_comments WHERE file_id = ?`,
-			`INSERT INTO comment_replies SELECT * FROM purged_comment_replies WHERE comment_id IN (SELECT id FROM purged_comments WHERE file_id = ?)`,
-			`DELETE FROM purged_comment_replies WHERE comment_id IN (SELECT id FROM purged_comments WHERE file_id = ?)`,
-			`DELETE FROM purged_comments WHERE file_id = ?`,
-			`DELETE FROM purged_revisions WHERE file_id = ?`,
-			`DELETE FROM purged_texts WHERE file_id = ?`,
-			`DELETE FROM purged_files WHERE id = ?`} {
+			`DELETE FROM purged_texts WHERE file_id = ?1 AND NOT EXISTS (SELECT 1 FROM purged_files WHERE id = ?1)`} {
 			if _, err := q.ExecContext(ctx, statement, id); err != nil {
-				return 0, 0, err
-			}
-		}
-		if of.asBefore {
-			if _, err := q.ExecContext(ctx, `DELETE FROM purged_permissions WHERE file_id = ?`, id); err != nil {
 				return 0, 0, err
 			}
 		}
@@ -341,8 +366,15 @@ func (of bringing) putBack(ctx context.Context, q querier, ids []string) (back, 
 			return 0, 0, err
 		}
 		restored = append(restored, id)
+		if until != "~" && !two {
+			if _, err := q.ExecContext(ctx, `INSERT INTO purged_rows (file_id, source, kept) VALUES (?, ?, '{}')`, id, hadByTwo); err != nil {
+				return 0, 0, err
+			}
+		} else if !two {
+			alone = append(alone, id)
+		}
 	}
-	return len(restored), len(ids), putBackRows(ctx, q, restored)
+	return len(restored), len(ids), putBackRows(ctx, q, alone)
 }
 
 // takesBack says whether what was in a folder goes back in it, and not to the

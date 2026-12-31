@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"leafen.org/leafen/internal/keptroom"
 )
 
 // The parts of the hourly upkeep (Tend) that let go of what is past its
@@ -25,6 +27,12 @@ const (
 // inWrites finds IDs a turn at a time and lets each turn's go in one write,
 // until none is found.
 func (api *API) inWrites(ctx context.Context, find func(size int) ([]string, error), letGo func(tx *sql.Tx, ids string) error) error {
+	return api.inWritesTold(ctx, find, letGo, func() {})
+}
+
+// inWritesTold is inWrites that tells of each write once it is kept: on a disk
+// that is full one that let go of everything fails yet, and is made again smaller.
+func (api *API) inWritesTold(ctx context.Context, find func(size int) ([]string, error), letGo func(tx *sql.Tx, ids string) error, told func()) error {
 	db := api.store.DB()
 	turns := newPace(ctx, db, &api.requests, upkeepTurn, upkeepMost)
 	for first := true; ; first = false {
@@ -37,18 +45,26 @@ func (api *API) inWrites(ctx context.Context, find func(size int) ([]string, err
 		if err != nil || len(ids) == 0 {
 			return err
 		}
-		tx, err := db.BeginTx(ctx, nil)
-		if err != nil {
-			return err
-		}
-		if err = letGo(tx, listed(ids)); err == nil {
-			err = tx.Commit()
-		}
-		if err != nil {
-			tx.Rollback()
+		if err := api.inWrite(ctx, func(tx *sql.Tx) error { return letGo(tx, listed(ids)) }); err == nil {
+			told()
+		} else if !turns.smaller(ctx, err) {
 			return err
 		}
 	}
+}
+
+// inWrite is one write that lets go of something, on a full disk too.
+func (api *API) inWrite(ctx context.Context, letGo func(tx *sql.Tx) error) error {
+	defer keptroom.MakingRoom()()
+	tx, err := api.store.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := letGo(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // runOn runs statements that each take the IDs, as JSON, alone.
@@ -61,111 +77,115 @@ func runOn(ctx context.Context, tx *sql.Tx, ids string, statements ...string) er
 	return nil
 }
 
-// purgeDrives removes for good the shared drives deleted more than 25 days
-// ago, but for one something of which is kept (keptInDrive), with all they
-// held: the items from the deepest up, so no folder goes
-// before what is in it, then what was kept of those deleted before, then
-// the drive. The drive was kept its 25 days already: what it held goes for
-// good, not to be kept again. A hold placed or a rule made meanwhile stops it
-// where it is (stillGoes): what is left stays, with the drive.
+// purgeDrives removes for good the shared drives deleted more than 25 days ago,
+// and those that began to be erased before that (erase_drives.go), but for one
+// something of which is kept (keptInDrive).
 func (api *API) purgeDrives(ctx context.Context, now time.Time) error {
 	db := api.store.DB()
-	drives, err := idsOf(ctx, db, `SELECT id FROM drives WHERE deleted_time IS NOT NULL AND deleted_time < ? AND `+notKept("drives.id"),
+	drives, err := idsOf(ctx, db, `SELECT id FROM drives WHERE deleted_time IS NOT NULL AND (deleted_time < ? OR `+beingErased("drives.id")+`) AND `+notKept("drives.id"),
 		now.Add(-driveKept).UTC().Format(timeLayout), now.UTC().Format(timeLayout))
 	if err != nil {
 		return err
 	}
 	for _, drive := range drives {
-		kept, err := api.keptInDrive(ctx, drive, now)
-		if err != nil {
-			return err
-		}
-		if kept {
-			continue
-		}
-		if err := api.inWrites(ctx, func(size int) ([]string, error) {
-			return idsOf(ctx, db, `SELECT f.id FROM files f WHERE f.drive_id = ? AND NOT EXISTS (SELECT 1 FROM files c WHERE c.parent_id = f.id)
-				LIMIT ?`, drive, size)
-		}, func(tx *sql.Tx, ids string) error {
-			if err := api.stillGoes(ctx, tx, ids, now); err != nil {
-				return err
-			}
-			return runOn(ctx, tx, ids,
-				`INSERT INTO changes (change_type, file_id, removed, time) SELECT 'file', value, 1, '`+Now()+`' FROM json_each(?)`,
-				`DELETE FROM owners_before WHERE file_id IN (SELECT value FROM json_each(?))`,
-				`DELETE FROM files WHERE id IN (SELECT value FROM json_each(?))`)
-		}); errors.Is(err, errKeptNow) {
-			continue
-		} else if err != nil {
-			return err
-		}
-		if err := api.forget(ctx, `SELECT id FROM purged_files WHERE drive_id = ? AND `+notKept("purged_files.id")+` LIMIT ?`, drive, now); err != nil {
-			return err
-		}
-		tx, err := db.BeginTx(ctx, nil)
-		if err != nil {
-			return err
-		}
-		// What forget left is kept: the drive stays with it.
-		var left bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM files WHERE drive_id = ?1) OR EXISTS (SELECT 1 FROM purged_files WHERE drive_id = ?1)`,
-			drive).Scan(&left); err != nil || left {
-			tx.Rollback()
-			if err != nil {
-				return err
-			}
-			continue
-		}
-		if err = runOn(ctx, tx, drive, `DELETE FROM permissions WHERE drive_id = ?`, `DELETE FROM drive_user_state WHERE drive_id = ?`,
-			`DELETE FROM drives WHERE id = ?`); err == nil {
-			err = tx.Commit()
+		until, err := api.keptInDrive(ctx, drive, now)
+		if err == nil && until.After(now) {
+			err = keepFor(ctx, db, drive, until, now)
+		} else if err == nil {
+			_, err = api.purgeDrive(ctx, drive, now, func() {})
 		}
 		if err != nil {
-			tx.Rollback()
 			return err
 		}
 	}
 	return nil
 }
 
-// forgetPurged lets go, for good, what was deleted more than 25 days ago,
-// but for what is kept (goingOf).
-func (api *API) forgetPurged(ctx context.Context, now time.Time) error {
-	return api.forget(ctx, `SELECT id FROM purged_files WHERE purged_time < ? AND `+notKept("purged_files.id")+` LIMIT ?`,
-		now.Add(-driveKept).UTC().Format(timeLayout), now)
+// purgedDrive is what the going of a shared drive came to: whether it went
+// whole, and the bytes its content alone took.
+type purgedDrive struct {
+	whole bool
+	bytes int64
 }
 
-// forget lets go of the items kept after they were deleted that a query
-// finds, with all that was kept beside them, unless a hold or a retention
-// rule keeps them yet. The query takes what it is of, the time now and how
-// many to find.
-func (api *API) forget(ctx context.Context, query string, of string, now time.Time) error {
-	var found []string
-	return api.inWrites(ctx, func(size int) (ids []string, err error) {
-		found, err = idsOf(ctx, api.store.DB(), query, of, now.UTC().Format(timeLayout), size)
-		return found, err
-	}, func(tx *sql.Tx, _ string) error {
-		going, err := api.goingOf(ctx, tx, found, now)
+// purgeDrive removes for good a deleted shared drive in which nothing is kept
+// (keptInDrive), with all it held: the items from the deepest up, so no folder
+// goes before what is in it, then what was kept of those deleted before, then
+// the drive. The drive was kept its 25 days already, or an administrator erases
+// it: what it held goes for good, not to be kept again. A hold placed or a rule
+// made meanwhile stops it where it is (stillGoes): what is left stays, with the
+// drive. begun is told once, when the first of it is gone.
+func (api *API) purgeDrive(ctx context.Context, drive string, now time.Time, begun func()) (gone purgedDrive, err error) {
+	db, began, bytes := api.store.DB(), false, int64(0)
+	went := func() {
+		gone.bytes += bytes
+		if !began {
+			began = true
+			begun()
+		}
+	}
+	err = api.inWritesTold(ctx, func(size int) ([]string, error) {
+		return idsOf(ctx, db, `SELECT f.id FROM files f WHERE f.drive_id = ? AND NOT EXISTS (SELECT 1 FROM files c WHERE c.parent_id = f.id)
+			LIMIT ?`, drive, size)
+	}, func(tx *sql.Tx, ids string) error {
+		if err := api.stillGoes(ctx, tx, ids, now); err != nil {
+			return err
+		}
+		blobs, err := idsOf(ctx, tx, `SELECT DISTINCT blob FROM revisions WHERE file_id IN (SELECT value FROM json_each(?)) AND blob <> ''`, ids)
 		if err != nil {
 			return err
 		}
-		ids := listed(going)
-		return runOn(ctx, tx, ids, `DELETE FROM purged_revisions WHERE file_id IN (SELECT value FROM json_each(?))`,
-			`DELETE FROM purged_permissions WHERE file_id IN (SELECT value FROM json_each(?))`,
-			`DELETE FROM purged_rows WHERE file_id IN (SELECT value FROM json_each(?))`,
-			`DELETE FROM purged_texts WHERE file_id IN (SELECT value FROM json_each(?))`,
+		if bytes, err = bytesOfAlone(ctx, tx, noItem, `SELECT value FROM json_each(?)`, ids); err != nil {
+			return err
+		}
+		if err := runOn(ctx, tx, ids,
+			`INSERT INTO changes (change_type, file_id, removed, time) SELECT 'file', value, 1, '`+Now()+`' FROM json_each(?)`,
 			`DELETE FROM owners_before WHERE file_id IN (SELECT value FROM json_each(?))`,
-			`DELETE FROM left_places WHERE folder_id IN (SELECT value FROM json_each(?))`,
-			`DELETE FROM purged_comment_replies WHERE comment_id IN (SELECT id FROM purged_comments WHERE file_id IN (SELECT value FROM json_each(?)))`,
-			`DELETE FROM purged_comments WHERE file_id IN (SELECT value FROM json_each(?))`,
-			`DELETE FROM purged_files WHERE id IN (SELECT value FROM json_each(?))`)
+			`DELETE FROM files WHERE id IN (SELECT value FROM json_each(?))`); err != nil {
+			return err
+		}
+		return forgetContentsOf(ctx, tx, blobs, now)
+	}, went)
+	if errors.Is(err, errKeptNow) {
+		if !began {
+			return gone, notErasing(ctx, db, drive)
+		}
+		return gone, nil
+	}
+	if err != nil {
+		return gone, err
+	}
+	before, err := api.forget(ctx, now, `drive_id = ?`, drive)
+	gone.bytes += before.bytes
+	if err != nil {
+		return gone, err
+	}
+	// What forget left is kept: the drive stays with it.
+	left := false
+	err = api.inWrite(ctx, func(tx *sql.Tx) error {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM files WHERE drive_id = ?1) OR EXISTS (SELECT 1 FROM purged_files WHERE drive_id = ?1)`,
+			drive).Scan(&left); err != nil || left {
+			return err
+		}
+		if err := notErasing(ctx, tx, drive); err != nil {
+			return err
+		}
+		return runOn(ctx, tx, drive, `DELETE FROM permissions WHERE drive_id = ?`, `DELETE FROM drive_user_state WHERE drive_id = ?`,
+			`DELETE FROM drives WHERE id = ?`)
 	})
+	if err != nil || left {
+		return gone, err
+	}
+	gone.whole, bytes = true, 0
+	went()
+	return gone, nil
 }
 
 // pruneRevisions lets go of versions no longer kept: those a newer one
 // replaced over thirty days ago, and those past the hundred newest, but never
 // a file's current version, one kept forever, one with a name or the one
-// published to the web. Their bytes
+// published to the web. What someone sent an app has its thirty days however
+// often the app writes over it (sentVersion). Their bytes
 // go with the stored files' clean-up once nothing holds them.
 //
 // A file is looked at when a version of its may have come due
@@ -178,6 +198,7 @@ func (api *API) pruneRevisions(ctx context.Context, now time.Time) error {
 	// a version a client sent with an old modifiedTime is still a new one.
 	const replaced = `WITH of(file_id) AS (SELECT value FROM json_each(?1)), kept AS (SELECT r.id, r.file_id, r.keep_forever <> 0 OR r.name <> ''
 				OR EXISTS (SELECT 1 FROM published_files p WHERE p.revision_id = r.id AND p.live = 1) AS stays,
+			EXISTS (SELECT 1 FROM place_files w WHERE w.file_id = r.file_id AND ` + sentVersion + `) AS sent,
 			LEAD(r.received_time) OVER (PARTITION BY r.file_id ORDER BY r.received_time, r.rowid) AS replaced,
 			ROW_NUMBER() OVER (PARTITION BY r.file_id ORDER BY r.received_time DESC, r.rowid DESC) AS newest
 			FROM of JOIN revisions r ON r.file_id = of.file_id) `
@@ -185,7 +206,7 @@ func (api *API) pruneRevisions(ctx context.Context, now time.Time) error {
 		return idsOf(ctx, db, `SELECT file_id FROM revisions_due WHERE due_time <= ? ORDER BY due_time LIMIT ?`, at, size)
 	}, func(tx *sql.Tx, ids string) error {
 		due, err := idsOf(ctx, tx, replaced+`SELECT k.id FROM kept k JOIN files f ON f.id = k.file_id
-			WHERE k.stays = 0 AND k.id IS NOT f.head_revision_id AND (k.replaced < ?2 OR k.newest > ?3)`, ids, cutoff, revisionsKept)
+			WHERE k.stays = 0 AND k.id IS NOT f.head_revision_id AND (k.replaced < ?2 OR k.newest > ?3 AND NOT k.sent)`, ids, cutoff, revisionsKept)
 		if err != nil {
 			return err
 		}
@@ -223,13 +244,10 @@ const (
 // size is gone round in time and no hour reads all of it.
 func (api *API) forgetContents(ctx context.Context, now time.Time) error {
 	before := now.Add(-24 * time.Hour).UTC().Format(timeLayout)
-	if err := api.walk(ctx, "contents", "id", before, `NOT EXISTS (SELECT 1 FROM revisions r WHERE r.blob = 'c:' || contents.id)
-		AND NOT EXISTS (SELECT 1 FROM purged_revisions r WHERE r.blob = 'c:' || contents.id)
-		AND NOT EXISTS (SELECT 1 FROM vault_revisions r WHERE r.blob = 'c:' || contents.id)
-		AND NOT EXISTS (SELECT 1 FROM vault_export_files r WHERE r.blob = 'c:' || contents.id AND r.blob <> '')`); err != nil {
+	if err := api.walk(ctx, "contents", "id", before, noVersionHas); err != nil {
 		return err
 	}
-	return api.walk(ctx, "chunks", "hash", before, `NOT EXISTS (SELECT 1 FROM content_chunks p WHERE p.hash = chunks.hash)`)
+	return api.walk(ctx, "chunks", "hash", before, noContentHas)
 }
 
 // walk goes on over a table's records by their key, letting go of those

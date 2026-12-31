@@ -2,6 +2,7 @@
 // reviewer's face with their answer on it, the buttons a due time is put on
 // and taken off with, and the way to send the makers a word.
 import { useRef, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { endOf } from "@leafen/shared-web/readingSides";
 import type { Approval, DriveFile, DriveUser } from "../api";
 import { formatDay, formatTime } from "../format";
@@ -90,7 +91,7 @@ export function DueButton({ value, pill, onPick }: { value: string; pill: boolea
           <Icon name="clock" size={22} />
         </button>
       )}
-      {from && <Calendar due from={from} value={value ? new Date(value) : offered()} onClose={() => setFrom(null)} onPick={(when) => (setFrom(null), onPick(when))} />}
+      <Boxes>{from && <Calendar due from={from} value={value ? new Date(value) : offered()} onClose={() => setFrom(null)} onPick={(when) => (setFrom(null), onPick(when))} />}</Boxes>
     </>
   );
 }

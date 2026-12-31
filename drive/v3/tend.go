@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"leafen.org/leafen/internal/keptroom"
 	"leafen.org/leafen/leafen-drive/drive/guarded"
 	"leafen.org/leafen/leafen-drive/drive/store"
 )
@@ -25,6 +26,9 @@ type tending struct {
 }
 
 func (api *API) tendIfDue() {
+	if api.workHeld() {
+		return
+	}
 	api.tended.mutex.Lock()
 	due := !api.tended.busy && time.Since(api.tended.last) >= tendEvery
 	if due {
@@ -86,8 +90,9 @@ const (
 // (quietFor), it goes on at once in its smallest turn, so the next waits
 // little. When the drive has been quiet, it goes on with a turn twice as
 // large, up to its largest: alone, the work runs nearly as fast as one long
-// write. The drive's own background work (reading texts, upkeep) isn't a
-// request and doesn't hold it back.
+// write. A disk that is short keeps it in small ones, the log emptied after
+// each (making_room.go). The drive's own background work (reading texts,
+// upkeep) isn't a request and doesn't hold it back.
 type pace struct {
 	db                *store.DB
 	counted           *requests
@@ -128,6 +133,10 @@ func (p *pace) next(ctx context.Context) error {
 		p.turn = p.least
 	default:
 		p.turn = min(p.turn*2, p.most)
+	}
+	if keptroom.Short() {
+		p.turn = p.least
+		p.db.EmptyLog(ctx)
 	}
 	p.waits = p.db.Writes().Stats().WaitCount
 	return ctx.Err()

@@ -4,6 +4,8 @@ import { watchServiceAppFiles } from "@leafen/shared-web/appFiles";
 import "@leafen/shared-web/tabKeyNamed";
 import "@leafen/shared-web/searchWordsKept";
 import "@leafen/shared-web/typingKept";
+import "@leafen/shared-web/fingerTaps";
+import "@leafen/shared-web/pressTwice";
 import { sayNewBuild } from "@leafen/shared-web/newBuildCard";
 import { sayWhoseSignIn } from "@leafen/shared-web/signedInByLink";
 import { ScreenFault } from "@leafen/shared-web/reportIssue";

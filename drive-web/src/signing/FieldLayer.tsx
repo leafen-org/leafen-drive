@@ -1,7 +1,7 @@
 // The fields on a PDF's pages. While they are being placed each can be moved,
 // sized, given to another signer and taken away; on a request they show what
 // each signer has signed, or that they haven't yet.
-import { useEffect, useRef, useState, type PointerEvent as Press } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Press } from "react";
 import { NumberBox } from "@leafen/shared-web/numberBox";
 import { language, t } from "../i18n";
 import { Icon } from "../icons";
@@ -122,10 +122,22 @@ function FieldAsked({ field, places, folded, onChange, onRemove, onFold, onClose
   field: SignField; places: Places; folded: boolean; onChange: (next: Partial<SignField>) => void; onRemove: () => void; onFold: () => void; onClose: () => void;
 }) {
   useEscape(onClose);
+  // Wherever its field stands it is whole in the room the pages are seen in, beside its scroll bar: 8 left at either side, and
+  // narrower where there is no room for that.
+  const own = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = own.current, stage = box?.closest(".pv-stage");
+    if (!box || !stage) return;
+    const from = stage.getBoundingClientRect().left + stage.clientLeft + 8, room = stage.clientWidth - 16;
+    Object.assign(box.style, { translate: "", maxWidth: `${room}px` });
+    const at = box.getBoundingClientRect();
+    const aside = Math.max(from, Math.min(at.left, from + room - at.width)) - at.left;
+    if (aside) box.style.translate = `${aside}px`;
+  });
   // A field past the middle of its page has it by the field's other end, on the page still.
   const end = field.rect.x + field.rect.w / 2 > 0.5;
   return (
-    <div className={`sign-of${end ? " end" : ""}`} onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+    <div ref={own} className={`sign-of${end ? " end" : ""}`} onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
       <span className="sign-of-title">{t("sign.assignee")}</span>
       <PickButton
         name={t("sign.assignee")}

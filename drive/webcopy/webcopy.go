@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"leafen.org/leafen/internal/filetext"
+	"leafen.org/leafen/internal/filetraces"
 )
 
 // Rules is the number of the rules copies are made by. A copy kept by an
@@ -55,7 +56,7 @@ var (
 	// sheet or slide hidden, or none of those asked for there.
 	ErrNothing = errors.New("webcopy: the file has nothing to show")
 	// ErrTooLarge is what a file past the limits is refused with.
-	ErrTooLarge = errors.New("webcopy: the file is too large to copy")
+	ErrTooLarge = filetraces.ErrTooLarge
 )
 
 // Asked is what of a file its copy is to hold.

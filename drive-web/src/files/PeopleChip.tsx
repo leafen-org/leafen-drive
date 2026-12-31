@@ -5,12 +5,12 @@
 // outside it, what anyone with the link opens in their place, as an account of
 // no organization has it. Those picked add up, and one picked again lets go.
 import { useEffect, useState } from "react";
-import { sidesOf } from "@leafen/shared-web/readingSides";
 import type { Group, Person } from "../api";
 import { initials } from "../format";
 import { t } from "../i18n";
 import { Icon, type IconName } from "../icons";
 import { findPeople, groupKey, useNames } from "../people";
+import { besideRow } from "../Menu";
 import { useOrganization } from "../share/GeneralAccess";
 import { useDrive } from "../state";
 import { ChipPanel, Chip } from "./FilterChips";
@@ -111,14 +111,15 @@ function PeoplePanel({ at, keep, picked, onPick, onClose }: {
         {rows.map(({ who, name, address, group }) => {
           const now = chosen(who);
           const key = who === "me" ? who : who.id;
-          const beside = (row: Element | null) => {
+          // With no room beside the row they lie over the next ones, and open by their button alone: a press on a row is that row's.
+          const beside = (row: Element | null, pressed: boolean) => {
             const box = row?.getBoundingClientRect();
             if (!box) return;
-            const { start, end } = sidesOf(box);
-            setOpen({ key, start: end + 192 > window.innerWidth ? start - 192 : end, y: Math.min(box.top - 8, window.innerHeight - 146) });
+            const { start, top } = besideRow(box, 192);
+            if (pressed || top === box.top) setOpen({ key, start, y: Math.min(top - 8, window.innerHeight - 146) });
           };
           return (
-            <div key={key} className={`person-row${now ? " on" : ""}`} onMouseEnter={(event) => beside(event.currentTarget)} onMouseLeave={() => setOpen(null)}>
+            <div key={key} className={`person-row${now ? " on" : ""}`} onMouseEnter={(event) => beside(event.currentTarget, false)} onMouseLeave={() => setOpen(null)}>
               <button type="button" className="menu-item person-pick" role="menuitemcheckbox" aria-checked={Boolean(now)} onClick={() => choose(who, now ? now.as : group ? "shared" : "owner")}>
                 <span className="person-mark">{now ? <Icon name="check" size={20} /> : group ? <Icon name="group" size={20} /> : <span className="avatar">{initials(name || address)}</span>}</span>
                 <span className="grow">
@@ -126,7 +127,7 @@ function PeoplePanel({ at, keep, picked, onPick, onClose }: {
                   <span className="muted">{address}</span>
                 </span>
               </button>
-              <button type="button" className="icon-button small" aria-haspopup="menu" aria-expanded={open?.key === key} aria-label={t("people.roles", { name })} onClick={(event) => beside(event.currentTarget.parentElement)}>
+              <button type="button" className="icon-button small" aria-haspopup="menu" aria-expanded={open?.key === key} aria-label={t("people.roles", { name })} onClick={(event) => beside(event.currentTarget.parentElement, true)}>
                 <Icon name="right" size={18} />
               </button>
               {open?.key === key && (

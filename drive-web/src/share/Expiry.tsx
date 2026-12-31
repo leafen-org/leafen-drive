@@ -2,6 +2,7 @@
 // picked from a month — or first its year, the month's head turning to a list
 // of years — within a year from now.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { sidesOf } from "@leafen/shared-web/readingSides";
 import { language, t } from "../i18n";
 import { Icon } from "../icons";
@@ -38,7 +39,7 @@ export function ExpiryButton({ value, onPick, held }: {
       >
         <Icon name="edit" size={18} />
       </button>
-      {from && <Calendar from={from} value={new Date(value)} onClose={() => setFrom(null)} onPick={(when) => (setFrom(null), onPick(when))} />}
+      <Boxes>{from && <Calendar from={from} value={new Date(value)} onClose={() => setFrom(null)} onPick={(when) => (setFrom(null), onPick(when))} />}</Boxes>
     </>
   );
 }

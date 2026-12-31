@@ -57,7 +57,8 @@
 .sign-does > button { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 20px; color: inherit; text-align: start; }
 .sign-does > button:hover { background: var(--hover); }
 .sign-text-of { display: flex; gap: 8px; margin-block: 20px; }
-.sign-text-of .text-field { flex: none; width: 170px; height: 38px; }
+.sign-of > .sign-text-of { margin-inline-end: 12px; }
+.sign-text-of .text-field { flex: 0 1 170px; min-width: 0; width: 170px; height: 38px; }
 /* The size between its − and +, one box of three. */
 .sign-size { display: inline-flex; flex: none; }
 .sign-size button { width: 32px; height: 36px; border: 1px solid var(--field-line, var(--line)); }
@@ -76,9 +77,9 @@
 
 /* The panel fields are put from: 322 wide at the window's end, round at its top, its title 16 at 500, each group's name 11, the
    fields' words 14 at 500, and a request that can't be made yet a button that is off. The tools beside it end 16 before it. */
-.pv-side:has(> .sign-panel:not(.details)) { width: 322px; margin-inline-end: 0; margin-block-end: 0; }
+.pv-side:has(> .sign-panel:not(.details)) { width: 322px; max-width: 100vw; margin-inline-end: 0; margin-block-end: 0; }
 @media (min-width: 701px) { .preview.with-details:has(.sign-panel:not(.details)) .pv-tools { margin-inline-end: 338px; } }
-.sign-panel { display: flex; flex-direction: column; width: 322px; height: 100%; overflow: auto; background: var(--tile); color: var(--preview-ink); font-size: 14px; }
+.sign-panel { display: flex; flex-direction: column; width: 322px; max-width: 100%; height: 100%; overflow: auto; background: var(--tile); color: var(--preview-ink); font-size: 14px; }
 .sign-panel > header { display: flex; align-items: center; gap: 8px; padding-block: 16px; padding-inline: 20px 8px; border-bottom: 1px solid var(--line); }
 .sign-panel > header h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 400; }
 .sign-held { display: flex; gap: 10px; margin: 16px 17px 0; padding: 12px; border-radius: 8px; background: var(--preview-hover); font-size: 13px; line-height: 18px; }

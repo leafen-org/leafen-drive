@@ -1,6 +1,7 @@
 // Leafen Drive's screens: the signed-in person's drive, each page by its
 // address, inside the frame every page shares.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Apart, Boxes } from "@leafen/shared-web/boxFault";
 import type { Session } from "@leafen/shared-web/authWire.generated";
 import { followSessionRenewals, followStoredSession, loadSession } from "@leafen/shared-web/authSessionStore";
 import { leaveForSignIn } from "@leafen/shared-web/commonSignIn";
@@ -22,6 +23,7 @@ import { fromDetails, toDetails, toDetailsTab } from "./shell/DetailsButton";
 import { ShortcutsDialog } from "./dialogs/Shortcuts";
 import type { DetailsTab } from "./state";
 import { Imports } from "./shell/Imports";
+import { OpenDialog } from "./shell/OpenDialog";
 import { Toasts } from "./shell/Overlays";
 import { Uploads } from "./shell/Uploads";
 import { ServerBand } from "./shell/ServerBand";
@@ -44,6 +46,7 @@ import { Preview } from "./preview/Preview";
 import { SignPage } from "./signing/SignPage";
 import { PreviewHost } from "./preview/PreviewHost";
 import { AccessNeeded } from "./views/AccessNeeded";
+import { Cover } from "./preview/overPage";
 import { followPreview, usePreviewed } from "./preview/store";
 import { Restore } from "./views/Restore";
 import { Settings } from "./views/Settings";
@@ -152,8 +155,10 @@ export function App() {
   // a dialog framed in an editor's page, which has the band already.
   return (
     <>
-      {!framed && <ServerBand />}
-      <Tips />
+      <Boxes>
+        {!framed && <ServerBand />}
+        <Tips />
+      </Boxes>
       {failure ? (
         <Closed error={failure.error} />
       ) : !loaded || loaded.userId !== session.user.id ? (
@@ -189,7 +194,8 @@ function Frame({ session }: { session: Session }) {
   useEffect(() => void readAppPlaces(), []);
   // What labels the organization has, which the menus, the lists and the search go by, as the person goes about.
   useEffect(() => readLabels(), [address]);
-  const { about, settings, detailsOpen, dialog, layout } = drive;
+  const { about, settings, detailsOpen, layout } = drive;
+  const details = <Apart onClose={() => drive.setDetailsOpen(false)}><Details /></Apart>;
   const covered = useDetailsCover();
   const folded = usePlacesFolded(detailsOpen);
   const told = useRef(layout);
@@ -226,7 +232,7 @@ function Frame({ session }: { session: Session }) {
       <>
         <CaptionsPage id={route.id} session={session} />
         <Toasts />
-        {dialog}
+        <OpenDialog />
       </>
     );
   }
@@ -235,7 +241,7 @@ function Frame({ session }: { session: Session }) {
       <>
         <AdminConsole section={route.section} />
         <Toasts />
-        {dialog}
+        <OpenDialog />
       </>
     );
   }
@@ -244,7 +250,7 @@ function Frame({ session }: { session: Session }) {
       <>
         <Framed id={route.id} />
         <Announcer />
-        {dialog}
+        <OpenDialog />
       </>
     );
   }
@@ -253,7 +259,7 @@ function Frame({ session }: { session: Session }) {
       <>
         <SignPage id={route.id} />
         <Toasts />
-        {dialog}
+        <OpenDialog />
       </>
     );
   }
@@ -263,16 +269,24 @@ function Frame({ session }: { session: Session }) {
         <Preview id={route.id} session={session} />
         <Announcer />
         <Toasts />
-        {dialog}
+        <OpenDialog />
       </>
     );
   }
-  if (route.page === "folder" && drive.closedFolder?.id === route.id) {
+  // Taken from them while a file of it is open over it, the file stays till it is closed: it may be theirs still, and what they write there is.
+  if (route.page === "folder" && drive.closedFolder?.id === route.id && !previewed) {
     return (
       <>
+        <Announcer />
         <AccessNeeded id={route.id} gone={drive.closedFolder.gone ? "folder" : undefined} app={drive.closedFolder.app} />
+        {/* What was on its way into it, or into another, goes on or says why it couldn't. */}
+        <FootPanels>
+          <Downloads />
+          <Uploads />
+          <Imports />
+        </FootPanels>
         <Toasts />
-        {dialog}
+        <OpenDialog />
       </>
     );
   }
@@ -287,7 +301,7 @@ function Frame({ session }: { session: Session }) {
         </FootPanels>
         <Announcer />
         <Toasts />
-        {dialog}
+        <OpenDialog />
       </>
     );
   }
@@ -298,9 +312,9 @@ function Frame({ session }: { session: Session }) {
       <div className={`frame frame-alone${beside ? " with-details" : ""}`}>
         <Header session={session} initialSearch="" alone />
         <Restore />
-        {beside && <Details />}
+        {beside && details}
         <Toasts />
-        {dialog}
+        <OpenDialog />
       </div>
     );
   }
@@ -310,12 +324,14 @@ function Frame({ session }: { session: Session }) {
         <SkipLinks onShortcuts={() => drive.openDialog(<ShortcutsDialog />)} />
         <Header session={session} initialSearch={route.page === "search" ? route.text : ""} onPlaces={() => setPlaces(true)} />
         {places && <div className="places-behind" onClick={() => setPlaces(false)} />}
+        {places && folded && <Cover close={() => setPlaces(false)} />}
         <Nav noNew={route.page === "shared-drives" && !makesDrives} onNew={(x, y) => (setPlaces(false), openNew(x, y))} open={places} onClose={() => setPlaces(false)} />
         <main className="main">
           <Page route={route} openNew={openNew} titled={titled} />
           {route.page !== "trash" && <PathBar />}
         </main>
-        {detailsOpen && <Details />}
+        {detailsOpen && details}
+        {detailsOpen && covered && !previewed && <Cover close={() => drive.setDetailsOpen(false)} />}
         {newMenu}
         <FootPanels>
           <Downloads />
@@ -326,7 +342,7 @@ function Frame({ session }: { session: Session }) {
       <PreviewHost />
       <Announcer />
       <Toasts />
-      {dialog}
+      <OpenDialog />
     </>
   );
 }

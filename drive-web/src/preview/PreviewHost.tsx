@@ -1,11 +1,12 @@
 // The preview over the page, where the page opened one (store.ts).
+import { Apart } from "@leafen/shared-web/boxFault";
 import { Preview } from "./Preview";
 import { useKeyboardBack } from "../shell/keyboardPlace";
 import { besides, closePreview, previewedApproval, previewStepped, stepPreview, usePreviewed } from "./store";
 
 export function PreviewHost() {
   const id = usePreviewed();
-  return id ? <Over id={id} /> : null;
+  return id ? <Apart onClose={closePreview}><Over id={id} /></Apart> : null;
 }
 
 /** Closed, the keyboard goes back to the item it was opened from, whichever its arrows went on to. */

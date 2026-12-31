@@ -2,6 +2,7 @@
 // for: regular expressions, tried on a text before they are kept, and lists
 // of words.
 import { useCallback, useEffect, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { typedValues } from "@leafen/shared-web/typedValues";
 import { Dialog } from "../../dialogs/Dialog";
 import { formatWhen } from "../../format";
@@ -54,7 +55,7 @@ export function Detectors({ notify }: ScreenProps) {
           </div>
         </section>
       </div>
-      {editing && <DetectorDialog key={editing.id} detector={editing} close={() => setEditing(null)} done={done} notify={notify} />}
+      <Boxes>{editing && <DetectorDialog key={editing.id} detector={editing} close={() => setEditing(null)} done={done} notify={notify} />}</Boxes>
     </>
   );
 }

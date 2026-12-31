@@ -39,6 +39,7 @@
         { "goName": "PublishedSheets", "jsonName": "leafenPublishedSheets", "goType": "[]string", "tsType": "string[]", "optional": true, "keepsEmpty": true, "about": "Leafen's: the names of the workbook's sheets published, none for every\none it shows." },
         { "goName": "PublishedLink", "jsonName": "publishedLink", "goType": "string", "tsType": "string", "optional": true },
         { "goName": "PublishedLinkLost", "jsonName": "leafenPublishedLinkLost", "goType": "bool", "tsType": "boolean", "optional": true, "about": "Leafen's: the server's key doesn't open the published address — the\ndrive's file put back without the key it was sealed with —, which opens\nall the same; the window offers a new one (leafenNewPublishedLink)." },
+        { "goName": "Withheld", "jsonName": "leafenWithheld", "goType": "[]string", "tsType": "string[]", "optional": true, "about": "Leafen's: the fields left out for a key that only reads, or an installed\napp reading: publishedLink, which opens the file with no sign-in." },
         { "goName": "PublishedBlanks", "jsonName": "leafenPublishedBlanks", "goType": "*int", "tsType": "number", "optional": true, "about": "Leafen's, asked of one version and once its page was made: the cells\nblank on the page for want of a value the file doesn't keep." },
         { "goName": "PublishedUncropped", "jsonName": "leafenPublishedUncropped", "goType": "*int", "tsType": "number", "optional": true, "about": "Leafen's, asked of one version and once its page was made: the pictures\nthe file crops that are published whole." }
       ]

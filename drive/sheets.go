@@ -33,6 +33,15 @@ func (service *Service) SheetTabs(ctx context.Context, who account.Identity, fil
 	return service.api.SheetTabs(ctx, who, fileID)
 }
 
+// SheetOutside says whether people outside the organization can open a file,
+// and its name as the person may read it.
+func (service *Service) SheetOutside(ctx context.Context, userID, fileID string) (string, bool, error) {
+	if !service.enabled(ctx) || !service.ready() {
+		return "", false, ErrOff
+	}
+	return service.api.SheetOutside(ctx, userID, fileID)
+}
+
 // AppendSheetRow adds a row under a sheet's last as the person.
 func (service *Service) AppendSheetRow(ctx context.Context, userID, fileID, sheet string, values map[string]string) error {
 	if !service.enabled(ctx) || !service.ready() {

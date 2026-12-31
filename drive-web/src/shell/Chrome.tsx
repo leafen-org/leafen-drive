@@ -1,9 +1,9 @@
 // The page's frame: the head with the search box and the settings menu, and
 // the left side with New and the places of the drive.
+import { Apart } from "@leafen/shared-web/boxFault";
 import { useServiceAnswers } from "@leafen/shared-web/serverServices";
 import { leaveFor, openPlace } from "./openPlace";
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { EarlyAccess } from "@leafen/shared-web/earlyAccess";
 import { serverAdminFromHere, useServerAdministrator } from "@leafen/shared-web/serverAdministrator";
 import type { Session } from "@leafen/shared-web/authWire.generated";
 import { madeHere } from "@leafen/shared-web/offlineKept";
@@ -84,16 +84,15 @@ export function Header({ session, initialSearch, alone = false, onPlaces }: {
         <img className="brand-mark" src={serviceIconUrl("drive", 40)} srcSet={serviceIconSrcSet("drive", 40)} alt="" width={40} height={40} />
         <span className="brand-words">
           <span className="brand-name">{t("app.name")}</span>
-          <EarlyAccess service="drive" />
         </span>
       </button>
       {alone ? (
         <span className="grow" />
       ) : (
-        <SearchBox initial={initialSearch} />
+        <Apart><SearchBox initial={initialSearch} /></Apart>
       )}
       <div className="header-tools">
-        <OfflineStatus />
+        <Apart><OfflineStatus /></Apart>
         <button
           className="icon-button"
           aria-label={t("header.help")}
@@ -117,7 +116,7 @@ export function Header({ session, initialSearch, alone = false, onPlaces }: {
         >
           <Icon name="settings" />
         </button>
-        <AccountMenu session={session} />
+        <Apart><AccountMenu session={session} /></Apart>
       </div>
       {menu && <Menu label={t("header.settings")} items={gear} x={menu.x} end={menu.end} y={menu.y} onClose={() => setMenu(null)} className="gear-menu" />}
       {helpAt && <Menu items={help} x={helpAt.x} y={helpAt.y} onClose={() => setHelpAt(null)} label={t("header.help")} className="help-menu" />}
@@ -273,6 +272,8 @@ export function Nav({ onNew, noNew = false, open = false, onClose }: {
   }, [open]);
   const { about, settings } = useDrive();
   const administrator = about.leafenOrganization?.administrator === true;
+  // The requests of the Activity page that wait for the person's answer, as the start screen's number of the drive.
+  const waiting = about.leafenRequestsWaiting ?? 0;
   const tree = useTreeKeys();
   // Someone no app gave a file has no such place.
   const appPlaces = useAppPlaces();
@@ -312,9 +313,11 @@ export function Nav({ onNew, noNew = false, open = false, onClose }: {
             return (
               <li key={place.path} role="none" className={ends ? "part-end" : undefined}>
                 <button className={`nav-item${current ? " current" : ""}`} role="treeitem" tabIndex={-1} aria-level={1} aria-selected={current} aria-current={current ? "page" : undefined}
-                  data-place={place.page} data-tip={t(place.tip ?? place.label)} onClick={() => go(place.path)}>
+                  data-place={place.page} data-tip={t(place.tip ?? place.label)} onClick={() => go(place.path)}
+                  aria-label={place.page === "activity" && waiting ? `${t(place.label)}, ${t("nav.waiting", { count: waiting })}` : undefined}>
                   <Icon name={place.icon} />
                   <span>{t(place.label)}</span>
+                  {place.page === "activity" && waiting > 0 && <span className="nav-count">{waiting > 99 ? "99+" : waiting}</span>}
                 </button>
               </li>
             );

@@ -3,7 +3,10 @@
 // each its language, who added it and when, and a menu to change, download or
 // delete it; and the way to add one from a file in the drive or on the
 // computer. No captions are made by themselves: Leafen runs no AI of its own.
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { fileNameInLine } from "@leafen/shared-web/fileNames";
+import { followed } from "@leafen/shared-web/koreanParticles";
+import { noSecondPress } from "@leafen/shared-web/pressTwice";
 import { useEffect, useMemo, useState } from "react";
 import { api, type CaptionTrack, type DriveFile } from "../api";
 import type { Session } from "@leafen/shared-web/authWire.generated";
@@ -39,12 +42,6 @@ type Draft = { track?: CaptionTrack; file?: PickedCaption; language: string; nam
 
 /** What a track is called in its row and the question before deleting it: its language, then its title. */
 const trackName = (track: CaptionTrack) => `${languageName(track.language)}${track.name ? ` - ${track.name}` : ""}`;
-
-/** Korean's object particle after a word: 을 after a final consonant, 를 after a vowel. */
-const objectParticle = (word: string) => {
-  const last = [...word].reverse().find((letter) => letter >= "가" && letter <= "힣");
-  return last && (last.charCodeAt(0) - 0xac00) % 28 ? "을" : "를";
-};
 
 export function CaptionsPage({ id, session }: { id: string; session: Session }) {
   const { fail, notify } = useDrive();
@@ -112,8 +109,8 @@ export function CaptionsPage({ id, session }: { id: string; session: Session }) 
     }
   };
   // A new track's form begins with its file; a track changed keeps its file and says whether it is on. The question
-  // before deleting: its particle as the name ends, or both where a title follows.
-  const question = !asking ? "" : t("captions.deleteAsk", { name: trackName(asking), particle: asking.name ? "을(를)" : objectParticle(languageName(asking.language)) });
+  // before deleting: its particle as the name ends, or both where its sound isn't written.
+  const question = !asking ? "" : t("captions.deleteAsk", { name: trackName(asking), particle: followed("을(를)", trackName(asking)) });
   const form = draft && (
     <div className="captions-form">
       {!draft.track && (
@@ -203,20 +200,26 @@ export function CaptionsPage({ id, session }: { id: string; session: Session }) 
             { label: t("captions.delete"), onSelect: () => setAsking(menu.track) },
           ]} />
       )}
-      {picking && <CaptionPicker onPick={picked} onClose={() => setPicking(false)} />}
-      {asking && (
-        <div className="scrim over captions-dark" onMouseDown={(event) => event.target === event.currentTarget && setAsking(null)}
-          onKeyDown={(event) => event.key === "Escape" && (event.stopPropagation(), setAsking(null))}>
-          <div className="captions-ask" role="alertdialog" aria-label={question}>
-            <KeyboardBack />
-            <p>{question}</p>
-            <div className="dialog-actions">
-              <button className="text-button" onClick={() => setAsking(null)}>{t("dialog.cancel")}</button>
-              <button className="text-button" autoFocus onClick={() => void remove(asking)}>{t("captions.delete")}</button>
-            </div>
-          </div>
+      <Boxes>{picking && <CaptionPicker onPick={picked} onClose={() => setPicking(false)} />}</Boxes>
+      {asking && <DeleteAsk question={question} onNo={() => setAsking(null)} onYes={() => void remove(asking)} />}
+    </div>
+  );
+}
+
+/** The question before a track goes, over the page. The press that opened it, made twice, answers nothing in it. */
+function DeleteAsk({ question, onNo, onYes }: { question: string; onNo: () => void; onYes: () => void }) {
+  const [notTwice] = useState(noSecondPress);
+  return (
+    <div className="scrim over captions-dark" {...notTwice} onMouseDown={(event) => event.target === event.currentTarget && onNo()}
+      onKeyDown={(event) => event.key === "Escape" && (event.stopPropagation(), onNo())}>
+      <div className="captions-ask" role="alertdialog" aria-label={question}>
+        <KeyboardBack />
+        <p>{question}</p>
+        <div className="dialog-actions">
+          <button className="text-button" onClick={onNo}>{t("dialog.cancel")}</button>
+          <button className="text-button" autoFocus onClick={onYes}>{t("captions.delete")}</button>
         </div>
-      )}
+      </div>
     </div>
   );
 }

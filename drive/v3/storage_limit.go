@@ -119,8 +119,9 @@ func (api *API) noRoom(ctx context.Context, q querier, person member, driveID, o
 
 // serverFull is the refusal of content the server's disk has no room for,
 // whoever's storage it would count against.
-func serverFull() error {
-	return &apiError{status: http.StatusForbidden, reason: storageFull, message: "The server's storage is full.",
+func serverFull() *apiError {
+	return &apiError{status: http.StatusForbidden, reason: storageFull,
+		message: "The server's disk is almost full. Ask the server's administrator to free space; this works again once there is room.",
 		storage: &fullStorageWire{Of: "server"}}
 }
 

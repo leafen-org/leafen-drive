@@ -86,13 +86,17 @@ func adminReads() []agenttools.Tool {
 			Name: "drive-admin-list-log", Title: "List what administrators changed", Reads: true,
 			Description: "Lists what administrators did in Leafen Drive's admin console, the newest first — settings, org units, people's units, " +
 				"ownership transfers, restores — each with who, when and what it was before. Narrow it by userKey (who did it), eventName " +
-				"(such as CHANGE_APPLICATION_SETTING), startTime and endTime (RFC 3339), or query, a text in what it names. For the " +
-				"server's administrators.",
+				"(such as CHANGE_APPLICATION_SETTING), startTime and endTime (RFC 3339), or query, a text in what it names: all of what is " +
+				"given holds. conditions asks for more, joined by and or by or. For the server's administrators.",
 			Input: schema(map[string]any{"userKey": text("Who did it: an email address or id."), "eventName": text("One kind of event, by its name."),
-				"startTime": text("Only from this time on."), "endTime": text("Only up to this time."), "query": text("A text in what the events name."),
+				"startTime": text("Only from this time on."), "endTime": text("Only up to this time."), "query": text("A text in what the events name."), "conditions": adminLogConditions,
 				"pageToken": text("The nextPageToken of the answer before.")}),
 			Request: func(ctx context.Context, arguments json.RawMessage) (*http.Request, error) {
-				var in struct{ UserKey, EventName, StartTime, EndTime, Query, PageToken string }
+				var in struct {
+					UserKey, EventName, StartTime, EndTime, Query, PageToken string
+					// A null asks for none, as it does of the others.
+					Conditions *json.RawMessage
+				}
 				if err := decode(arguments, &in); err != nil {
 					return nil, err
 				}
@@ -105,6 +109,9 @@ func adminReads() []agenttools.Tool {
 				set(query, "endTime", in.EndTime)
 				set(query, "query", in.Query)
 				set(query, "pageToken", in.PageToken)
+				if in.Conditions != nil {
+					set(query, "conditions", string(*in.Conditions))
+				}
 				return toolRequest(ctx, activitiesListHTTPMethod, routed(activitiesListPath, in.UserKey, "admin"), query, nil, "")
 			},
 		},
@@ -118,7 +125,7 @@ func adminReads() []agenttools.Tool {
 				"The IP addresses, where an administrator has the log keep them, are read in the console alone. For the server's administrators.",
 			Input: schema(map[string]any{"userKey": text("A person's email address or id; everyone by default."), "fileId": text("One file's id."),
 				"eventName": text("One event's name."), "startTime": text("From when, an RFC 3339 time."), "endTime": text("Until when, an RFC 3339 time."),
-				"query": text("A text in the files' titles."), "caller": text("USER, KEY or DEVICE."), "conditions": logConditions,
+				"query": text("A text in the files' titles."), "caller": text("USER, KEY or DEVICE."), "conditions": driveLogConditions,
 				"pageToken": text("The nextPageToken of the page before.")}),
 			Request: func(ctx context.Context, arguments json.RawMessage) (*http.Request, error) {
 				var in struct {
@@ -162,6 +169,16 @@ func adminReads() []agenttools.Tool {
 			},
 		},
 		{
+			Name: "drive-admin-get-deleted-storage", Title: "See what files deleted forever and deleted shared drives take", Reads: true,
+			Description: "Tells how many files deleted forever, and how many deleted shared drives, are kept 25 days for an administrator to restore " +
+				"and how much of the server's disk each take meanwhile, with those a hold or a retention rule keeps past that, as Leafen Drive's admin " +
+				"console does under Storage. " +
+				"Its upTo is what drive-admin-erase-deleted-files takes. For the server's administrators.",
+			Request: func(ctx context.Context, arguments json.RawMessage) (*http.Request, error) {
+				return toolRequest(ctx, storageDeletedHTTPMethod, storageDeletedPath, url.Values{}, nil, "")
+			},
+		},
+		{
 			Name: "drive-admin-list-settings", Title: "List the drive's settings for org units and groups", Reads: true,
 			Description: "Lists Leafen Drive's settings each org unit and company group holds in the admin console — sharing outside, shared drive " +
 				"creation and defaults, storage limits, and the rest — with the defaults they override. For the server's " +
@@ -182,16 +199,26 @@ func adminReads() []agenttools.Tool {
 	}
 }
 
-// logConditions is what the drive's log takes as conditions
-// (contracts/drive-log-wire.json, LogConditions).
-var logConditions = map[string]any{
-	"type": "object",
-	"description": `Conditions the events meet beside the rest: {"op": "or", "of": [{"test": {"field": "visibility", "operator": "is", "value": "people_with_link"}}, ` +
-		`{"op": "and", "of": [{"test": …}, {"test": …}]}]}. op is and or or, and groups go at most three levels inside one another. A test's field is doc_id, doc_title, owner, ` +
-		`new_owner, target_user, visibility, old_visibility, shared_drive_id, event_name, actor (an email address or an id), caller or time; its operator is or is_not, of doc_title ` +
-		`contains and not_contains too, and of time after and before alone, with an RFC 3339 time. A visibility is private, shared_internally, people_within_domain_with_link, ` +
-		`public_in_the_domain, people_with_link or public_on_the_web.`,
-	"properties": map[string]any{"op": oneOf("How the parts of a group are joined.", "and", "or"),
-		"of":   map[string]any{"type": "array", "items": map[string]any{"type": "object"}, "description": "The group's parts, each a test or a group in this same shape."},
-		"test": map[string]any{"type": "object", "properties": map[string]any{"field": text("What is asked of."), "operator": oneOf("How.", "is", "is_not", "contains", "not_contains", "after", "before"), "value": text("The value.")}, "required": []string{"field", "operator", "value"}}},
+// logConditions is what a log takes as conditions
+// (contracts/drive-log-wire.json, LogConditions): example is a test of it,
+// fields which it is asked for by and how.
+func logConditions(example, fields string) map[string]any {
+	return map[string]any{
+		"type": "object",
+		"description": `Conditions the events meet beside the rest: {"op": "or", "of": [{"test": ` + example + `}, ` +
+			`{"op": "and", "of": [{"test": …}, {"test": …}]}]}. op is and or or, and groups go at most three levels inside one another. A test's field is ` + fields,
+		"properties": map[string]any{"op": oneOf("How the parts of a group are joined.", "and", "or"),
+			"of":   map[string]any{"type": "array", "items": map[string]any{"type": "object"}, "description": "The group's parts, each a test or a group in this same shape."},
+			"test": map[string]any{"type": "object", "properties": map[string]any{"field": text("What is asked of."), "operator": oneOf("How.", "is", "is_not", "contains", "not_contains", "after", "before"), "value": text("The value.")}, "required": []string{"field", "operator", "value"}}},
+	}
 }
+
+var (
+	driveLogConditions = logConditions(`{"field": "visibility", "operator": "is", "value": "people_with_link"}`, `doc_id, doc_title, owner, `+
+		`new_owner, target_user, visibility, old_visibility, shared_drive_id, event_name, actor (an email address or an id), caller or time; its operator is or is_not, of doc_title `+
+		`contains and not_contains too, and of time after and before alone, with an RFC 3339 time. A visibility is private, shared_internally, people_within_domain_with_link, `+
+		`public_in_the_domain, people_with_link or public_on_the_web.`)
+	adminLogConditions = logConditions(`{"field": "event_name", "operator": "is", "value": "CREATE_ORG_UNIT"}`, `event_name, description (a text in what the event names), `+
+		`actor (an email address or an id), caller (USER, KEY, or the id of an app) or time; its operator is or is_not, of description contains and not_contains too, and of time `+
+		`after and before alone, with an RFC 3339 time.`)
+)

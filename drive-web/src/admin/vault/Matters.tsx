@@ -1,6 +1,7 @@
 // The console's legal matters: the matters by their state, and one matter's
 // page with its holds, its search and its exports.
 import { useCallback, useEffect, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { Dialog } from "../../dialogs/Dialog";
 import { formatWhen } from "../../format";
 import { t, type MessageKey } from "../../i18n";
@@ -57,7 +58,7 @@ export function Matters({ notify, open }: ScreenProps) {
           </table>
         </section>
       </div>
-      {making && <MatterDialog close={() => setMaking(false)} done={(matter) => open(path(matter))} notify={notify} />}
+      <Boxes>{making && <MatterDialog close={() => setMaking(false)} done={(matter) => open(path(matter))} notify={notify} />}</Boxes>
     </>
   );
 }
@@ -118,7 +119,7 @@ export function MatterDetail({ id, ...props }: ScreenProps & { id: string }) {
           {tab === "exports" && <Exports matter={matter} notify={notify} />}
         </section>
       </div>
-      {editing && <MatterDialog matter={matter} close={() => setEditing(false)} done={(next) => (setMatter(next), setEditing(false))} notify={notify} />}
+      <Boxes>{editing && <MatterDialog matter={matter} close={() => setEditing(false)} done={(next) => (setMatter(next), setEditing(false))} notify={notify} />}</Boxes>
     </>
   );
 }

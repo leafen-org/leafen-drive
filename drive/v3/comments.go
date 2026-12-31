@@ -360,6 +360,11 @@ func (api *API) updateComment(response http.ResponseWriter, request *http.Reques
 		return
 	}
 	if !api.commented(response, request, person, item, "", row.id, "", func(ctx context.Context, tx *sql.Tx) error {
+		if *wanted.Content != row.content {
+			if err := api.keepWords(ctx, tx, person, item.ID, row.id, "", false); err != nil {
+				return err
+			}
+		}
 		_, err := tx.ExecContext(ctx, `UPDATE comments SET content = ?, modified_time = ? WHERE id = ?`, *wanted.Content, Now(), row.id)
 		return err
 	}) {
@@ -378,6 +383,9 @@ func (api *API) deleteComment(response http.ResponseWriter, request *http.Reques
 		return
 	}
 	if !api.commented(response, request, person, item, "DELETED", row.id, "", func(ctx context.Context, tx *sql.Tx) error {
+		if err := api.keepWords(ctx, tx, person, item.ID, row.id, "", true); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `UPDATE comments SET deleted = 1, modified_time = ? WHERE id = ?`, Now(), row.id)
 		return err
 	}) {

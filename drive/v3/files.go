@@ -79,28 +79,45 @@ const sharedSelect = `(EXISTS (SELECT 1 FROM permissions p WHERE p.file_id = f.i
 // item f, and hasn't ended.
 const toOther = `(p.user_id IS NULL OR p.user_id IS NOT f.owner_id) AND (p.expiration_time IS NULL OR p.expiration_time > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`
 
-// fileSelect reads files as scanFile takes them; its one argument is the
-// person whose state joins in.
-const fileSelect = `SELECT f.id, f.name, f.mime_type, f.description, f.created_time, f.modified_time,
+// fileColumns are an item's own, and what its drive and the rules found on it
+// limit: all that says who has it and what they may do with it. Many items
+// asked that of alone are read by these (itemsInside).
+const fileColumns = `f.id, f.name, f.mime_type, f.description, f.created_time, f.modified_time,
 	f.parent_id, f.drive_id, f.owner_id, f.last_modifying_user_id, f.md5_checksum, f.sha256_checksum,
-	f.head_revision_id, f.shortcut_target_id, COALESCE(s.folder_color_rgb, f.folder_color_rgb), f.properties, f.app_properties, f.size,
+	f.head_revision_id, f.shortcut_target_id, f.properties, f.app_properties, f.size,
 	f.version, f.trashed, f.explicitly_trashed, f.writers_can_share, f.copy_requires_writer_permission,
 	f.inherited_permissions_disabled, f.download_restricted_for_writers,
 	` + rulesOfDrive + `,
+	f.trashed_time, f.trashing_user_id, f.content_restrictions, f.kept_bytes, f.description_lines,
+	(SELECT a.owner_id FROM files a WHERE a.id = f.parent_id)`
+
+func (item *file) columns() []any {
+	return []any{&item.ID, &item.Name, &item.MimeType, &item.Description, &item.Created, &item.Modified,
+		&item.Parent, &item.Drive, &item.Owner, &item.LastModifier, &item.MD5, &item.SHA256,
+		&item.HeadRevision, &item.ShortcutTarget, &item.Properties, &item.AppProperties, &item.Size,
+		&item.Version, &item.Trashed, &item.ExplicitlyTrashed, &item.WritersCanShare, &item.CopyNeedsWriter,
+		&item.InheritedOff, &item.WritersRestricted, &item.Rules,
+		&item.TrashedTime, &item.Trasher, &item.Restrictions, &item.KeptBytes, &item.DescriptionLines, &item.ParentOwner}
+}
+
+// fileSelect reads files as scanFile takes them: their columns, and what is
+// shown with them. Its one argument is the person whose state joins in.
+const fileSelect = `SELECT ` + fileColumns + `,
+	COALESCE(s.folder_color_rgb, f.folder_color_rgb),
 	COALESCE(s.starred, 0), COALESCE(s.removed, 0), s.viewed_by_me_time, s.modified_by_me_time, s.shared_with_me_time, s.spam_time,
 	COALESCE(m.display_name, ''), COALESCE(m.email_address, ''),
 	COALESCE(lm.display_name, ''), COALESCE(lm.email_address, ''),
 	(SELECT r.original_filename FROM revisions r WHERE r.id = f.head_revision_id),
 	COALESCE((SELECT t.mime_type FROM files t WHERE t.id = f.shortcut_target_id), f.shortcut_target_type),
 	` + sharedSelect + `,
-	f.trashed_time, f.trashing_user_id, tm.display_name, tm.email_address, f.content_restrictions,
+	tm.display_name, tm.email_address,
 	(SELECT CASE WHEN t.failed <> 0 THEN 'unread' WHEN t.cut <> 0 THEN 'partial' END FROM file_texts t
 		WHERE t.file_id = f.id AND t.revision_id = f.head_revision_id),` + thumbnailSelect + `,
 	` + seenPagesSelect + `,
 	(SELECT n.facts FROM revisions r JOIN media_facts n ON n.blob = r.blob WHERE r.id = f.head_revision_id),
 	(SELECT r.sha1_checksum FROM revisions r WHERE r.id = f.head_revision_id),
-	s.sharing_user_id, sm.display_name, sm.email_address, f.kept_bytes, f.description_lines,
-	(SELECT q.status FROM signature_requests q WHERE q.file_id = f.id), (SELECT a.owner_id FROM files a WHERE a.id = f.parent_id)
+	s.sharing_user_id, sm.display_name, sm.email_address,
+	(SELECT q.status FROM signature_requests q WHERE q.file_id = f.id)
 	FROM files f
 	LEFT JOIN file_user_state s ON s.file_id = f.id AND s.user_id = ?
 	LEFT JOIN members m ON m.user_id = f.owner_id
@@ -118,18 +135,14 @@ func (item *file) isDriveTop() bool {
 
 func scanFile(row scanner) (*file, error) {
 	var item file
-	err := row.Scan(&item.ID, &item.Name, &item.MimeType, &item.Description, &item.Created, &item.Modified,
-		&item.Parent, &item.Drive, &item.Owner, &item.LastModifier, &item.MD5, &item.SHA256,
-		&item.HeadRevision, &item.ShortcutTarget, &item.Color, &item.Properties, &item.AppProperties, &item.Size,
-		&item.Version, &item.Trashed, &item.ExplicitlyTrashed, &item.WritersCanShare, &item.CopyNeedsWriter,
-		&item.InheritedOff, &item.WritersRestricted, &item.Rules,
+	err := row.Scan(append(item.columns(), &item.Color,
 		&item.Starred, &item.Removed, &item.ViewedByMe, &item.ModifiedByMe, &item.SharedAt, &item.SpamSince,
 		&item.OwnerName, &item.OwnerEmail, &item.ModifierName, &item.ModifierEmail,
 		&item.OriginalName, &item.TargetType, &item.Shared,
-		&item.TrashedTime, &item.Trasher, &item.TrasherName, &item.TrasherEmail, &item.Restrictions, &item.Searched,
+		&item.TrasherName, &item.TrasherEmail, &item.Searched,
 		&item.Thumbnail.made, &item.Thumbnail.width, &item.Thumbnail.height, &item.Pages,
-		&item.Media, &item.SHA1, &item.Sharer, &item.SharerName, &item.SharerEmail, &item.KeptBytes, &item.DescriptionLines,
-		&item.Signatures, &item.ParentOwner)
+		&item.Media, &item.SHA1, &item.Sharer, &item.SharerName, &item.SharerEmail,
+		&item.Signatures)...)
 	if err != nil {
 		return nil, err
 	}

@@ -3,7 +3,7 @@
 // ended, items shared with them — each with the button that deals with it.
 import { DetailsButton } from "../shell/DetailsButton";
 import { useFingers } from "../shell/fingers";
-import { offItems, ViewList, ViewTop } from "../shell/View";
+import { ViewList, ViewTop } from "../shell/View";
 import { leaveFor, openPlace } from "../shell/openPlace";
 import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent } from "react";
 import { useServiceAnswers } from "@leafen/shared-web/serverServices";
@@ -21,6 +21,7 @@ import { LayoutToggle } from "../files/LayoutToggle";
 import { useListKeys } from "../files/listKeys";
 import { tapped, usePickingMark } from "../files/pickingFingers";
 import { usePicking } from "../files/picking";
+import { useSelectBand } from "../files/selectBand";
 import { SelectionBar } from "../files/SelectionBar";
 import { placeName, useNames } from "../files/names";
 import { fileEdits } from "../files/shown";
@@ -85,7 +86,7 @@ const named = (item: InboxItem) => {
 /** A group with what is listed under it. */
 type Shown = { title: MessageKey; icon: IconName; items: InboxItem[] };
 /** How a line stands in its list, a row or a tile: whether it is picked and where the keyboard is, and what a press on it does. */
-type Line = HTMLAttributes<HTMLDivElement> & { "data-id"?: string; "data-line": string; onClick: (event: MouseEvent) => void };
+type Line = HTMLAttributes<HTMLDivElement> & { "data-id"?: string; "data-about"?: string; "data-line": string; onClick: (event: MouseEvent) => void };
 
 export function ActivityPage() {
   const { about, tick, fail, layout, settings, notify, setDetailsOpen, setDetailsTab, setDetailsPart } = useDrive();
@@ -190,6 +191,7 @@ export function ActivityPage() {
     hold: (item) => pickable(item) && (mark(item), picking.hold(item.file)),
   });
   usePickingMark(area, picking);
+  const band = useSelectBand(selected, setSelected, letGo, ({ dataset: { about = "", line = "" } }) => setPressed((now) => ({ ...now, [about]: line })));
   /** The line's item picked alone, as a press on what the line holds picks it. */
   const pickAlone = (item: InboxItem) => {
     if (!pickable(item)) return letGo();
@@ -224,6 +226,7 @@ export function ActivityPage() {
       tabIndex: marked && file.id === stop ? 0 : -1,
       "aria-selected": pickable(item) ? on : undefined,
       "data-id": marked ? file.id : undefined,
+      "data-about": !marked && pickable(item) ? file.id : undefined,
       "data-line": item.id,
       onClick: (event) => {
         if (!pickable(item)) return letGo();
@@ -243,7 +246,7 @@ export function ActivityPage() {
   const dealt = (item: InboxItem) =>
     t(shutTo(item) ? "inbox.open" : item.kind === "accessRequest" ? "inbox.manageAccess" : item.kind === "signatureRequest" ? "inbox.sign" : item.kind === "comment" ? "inbox.openComments" : opens.has(item.kind) ? "inbox.open" : "inbox.review");
   return (
-    <div className="file-view" ref={area} tabIndex={-1} onClick={(event) => offItems(event) && letGo()}>
+    <div className="file-view" ref={area} tabIndex={-1} {...band.hears}>
       <ViewTop>
         <div className="view-head">
           <h1 className="view-title">{t("nav.activity")}</h1>
@@ -318,6 +321,7 @@ export function ActivityPage() {
             }}
           />
         )}
+        {band.box}
       </ViewList>
       {menu && <Menu items={menu.items} x={menu.x} y={menu.y} onClose={() => setMenu(null)} className="item-menu" />}
     </div>

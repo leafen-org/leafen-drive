@@ -11,7 +11,7 @@ import { Menu, type MenuItem } from "../Menu";
 import { folderPath, go } from "../router";
 import { DetailsButton } from "../shell/DetailsButton";
 import { useDraggedOff } from "../shell/dragged";
-import { offItems, onGround, ViewList, ViewTop } from "../shell/View";
+import { onGround, ViewList, ViewTop } from "../shell/View";
 import { editedThing } from "../shownThings";
 import { useDrive } from "../state";
 import { useIntoWorkspaces } from "../views/workspaceDeeds";
@@ -127,7 +127,7 @@ export function FileView({ source, title, emptyTitle, emptyBody, setup = false, 
   const picking = usePicking(files, here);
   const { selected, setSelected, clear, letGo, begin, picked, select, anchor, setAnchor, cursor, setCursor, sought } = picking;
   usePickingFingers(area, files, picking, actions.open);
-  const band = useSelectBand(selected, setSelected);
+  const band = useSelectBand(selected, setSelected, letGo);
   // Before the item to be picked here is, which a list kept from before shows at once.
   useLayoutEffect(() => begin(), [key, begin]);
   // An item to be picked that isn't on the list's first pages is read on to, a page at a time until it shows;
@@ -185,10 +185,11 @@ export function FileView({ source, title, emptyTitle, emptyBody, setup = false, 
       if (!live) return;
       setTrail([]);
       setShared(null);
-      // One shown here that went out of their reach shows nothing more of it; a folder they have no
-      // access to is asked for on a page of its own.
+      // One shown here that went out of their reach shows nothing more of it.
       if (showing.current === key && outOfReach(error)) setLost(key);
-      else if (error instanceof ApiError && error.status === 404) setClosedFolder({ id: source.id, gone: error.gone, app: decidingApp(error) });
+      // A folder they have no access to is asked for on a page of its own, and so is one taken from them as they look
+      // at it: left here with nothing in it, it would say that it is empty.
+      if (error instanceof ApiError && error.status === 404) setClosedFolder({ id: source.id, gone: error.gone, app: decidingApp(error) });
     });
     return () => {
       live = false;
@@ -331,14 +332,10 @@ export function FileView({ source, title, emptyTitle, emptyBody, setup = false, 
       className="file-view"
       ref={area}
       tabIndex={-1}
-      onClick={(event) => {
-        // A click that ends drawing the box keeps what the box picked.
-        if (!band.ended() && offItems(event)) letGo();
-      }}
+      {...band.hears}
       onContextMenu={(event) => {
         if (openNew && !gone && !app && onGround(event)) (event.preventDefault(), openNew(event.clientX, event.clientY));
       }}
-      onMouseDown={band.begin}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();

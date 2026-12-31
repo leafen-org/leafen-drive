@@ -19,7 +19,8 @@ import { formatWhen, initials, shownKind, type Kind } from "../format";
 import { t } from "../i18n";
 import { Icon, KindIcon } from "../icons";
 import { findPeople, useNames } from "../people";
-import { useDrive } from "../state";
+import { useCover } from "../preview/overPage";
+import { useDrive, usePhone } from "../state";
 import { goBack, placeNow, type Place } from "./keyboardPlace";
 import { suggested } from "./suggesting";
 
@@ -68,6 +69,8 @@ export function SearchBox({ initial }: { initial: string }) {
       window.removeEventListener("focusin", away);
     };
   }, [open]);
+  // On a phone it opens over the page.
+  useCover(usePhone() && open ? () => (setOpen(false), input.current?.blur()) : null);
   const typed = search.words;
   const asked = useMemo(() => written(search, root), [search, root]);
   // The files that hold the words typed, of what the chips ask.

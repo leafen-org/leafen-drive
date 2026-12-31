@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"leafen.org/leafen/internal/nothingdone"
 )
 
 // A file's bytes as they are sent to an import's door, one file a request:
@@ -280,6 +282,7 @@ func (api *API) serveDoorDav(response http.ResponseWriter, request *http.Request
 			status = http.StatusConflict
 		default:
 			noteFailure(err)
+			status = nothingdone.Status(response.Header(), err)
 			err = errors.New("The drive couldn't do that now.")
 		}
 		http.Error(response, err.Error(), status)

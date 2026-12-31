@@ -3,6 +3,7 @@
 // decides how it is drawn and which tools it has; the comments on it stand
 // beside it, each at its part.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import type { Session } from "@leafen/shared-web/authWire.generated";
 import { backKey } from "@leafen/shared-web/readingSides";
 import { api, ApiError, type DriveFile } from "../api";
@@ -25,7 +26,7 @@ import { useKeyboardHeld } from "../shell/keyboardPlace";
 import { isHere, offlineNow } from "../offline/offline";
 import { mac } from "../shell/keys";
 import { AppPill } from "./AppPill";
-import { decidingApp, saidOf, type DecidingApp } from "../refusals";
+import { decidingApp, saidOf } from "../refusals";
 import { detailsCover, useDrive } from "../state";
 import { AccessNeeded } from "../views/AccessNeeded";
 import { ArchiveView } from "./ArchiveView";
@@ -38,7 +39,7 @@ import { Head, Split, ToolRow, type HeadMenu } from "./Head";
 import { ImageView } from "./ImageView";
 import { barOf, drawnByOffice, fillsStage, findStarts, fitOf, frameOf, gutterOf, nextZoom, paged, seenAs, seenTools, startsFitted, thumbsFit, THUMBS_WIDTH, toolsOf, useShownAs, type Shown } from "./kinds";
 import { MediaView, playKey } from "./MediaView";
-import { inOwnersTrash, NoPreview } from "./NoPreview";
+import { inOwnersTrash, NoPreview, Went, type Missing } from "./NoPreview";
 import { previewMenus } from "./menus";
 import { Notes, useHeld } from "./Notes";
 import { OfficeView } from "./OfficeView";
@@ -49,7 +50,7 @@ import { PreviewShortcuts } from "./PreviewShortcuts";
 import { SignTool, useSigning } from "../signing/useSigning";
 import { usePrinting } from "./usePrinting";
 import { useSwipe } from "./useSwipe";
-import { useCoverClosed } from "./overPage";
+import { useCover } from "./overPage";
 import { useHadFile } from "./store";
 import { onlySeen } from "./seen";
 import { TextView } from "./TextView";
@@ -79,7 +80,7 @@ export function Preview({ id, onClose, previous, next, approval = "", stepped = 
   const actions = useActions();
   // As the page has it from the first frame, where it has it, while it is read again (store.ts).
   const [file, setFile] = useHadFile(id);
-  const [missing, setMissing] = useState<boolean | "gone" | DecidingApp>(false);
+  const [missing, setMissing] = useState<Missing | false>(false);
   const [failed, setFailed] = useState<Failure | null>(null);
   // The server can't be reached and the file isn't on this device: it shows once it can.
   const unreached = () => (offlineNow().away && !isHere(id) ? { message: t("preview.away"), shut: true, away: true as const } : null);
@@ -117,7 +118,7 @@ export function Preview({ id, onClose, previous, next, approval = "", stepped = 
   const editing = file && !seen ? openedAs(file.mimeType) : null;
   const editors = useEditor(editing);
   const risk = file ? riskOf(file) : null;
-  const mayDownload = file?.capabilities?.canDownload !== false;
+  const mayDownload = !missing && file?.capabilities?.canDownload !== false;
   const { pages, goPage } = usePages({ doc, stage, drawn, on: tools.pages, count: pdf?.numPages, id });
   const talk = useCommenting({ id, file, doc, select: tools.select, pages: pages?.count ?? 1, pdf, drawn, zoom, room, off: broken, timed: shown === "video" });
   const frame = { width: frameOf(room.width, talk.beside ? SIDE : 0), height: room.height };
@@ -261,12 +262,8 @@ export function Preview({ id, onClose, previous, next, approval = "", stepped = 
     : [];
 
   // What Back closes before the preview, where it covers the file: a pane has the whole of a narrow window.
-  useCoverClosed(() => {
-    const covering = !detailsCover() ? null : signs.leave ?? (side ? () => setSide(null) : null);
-    const close = covering ?? (talk.picking ? () => talk.setPicking(false) : talk.up ? talk.putAway : null);
-    close?.();
-    return close !== null;
-  });
+  const covering = !detailsCover() ? null : signs.leave ?? (side ? () => setSide(null) : null);
+  useCover(covering ?? (talk.picking ? () => talk.setPicking(false) : talk.up ? talk.putAway : null));
 
   const keys = (event: KeyboardEvent) => {
     if (dialog || document.querySelector(".scrim, .menu-layer")) return;
@@ -430,7 +427,7 @@ export function Preview({ id, onClose, previous, next, approval = "", stepped = 
           </button>
         </div>
       )}
-      {find && tools.find && <FindBar doc={() => doc.current} pdf={pdf} drawn={drawn} starts={findStarts(shown)} ask={findAsk} onClose={() => setFind(false)} />}
+      <Boxes>{find && tools.find && <FindBar doc={() => doc.current} pdf={pdf} drawn={drawn} starts={findStarts(shown)} ask={findAsk} onClose={() => setFind(false)} />}</Boxes>
       <div className="pv-body">
         {pdf && !broken && !sheeted && <PdfThumbs pdf={pdf} at={pages?.at ?? 0} onGo={goPage} shown={thumbs} onShow={setThumbs} pane={!paneAway} onPane={(on) => setPaneAway(!on)} />}
         <div
@@ -454,8 +451,7 @@ export function Preview({ id, onClose, previous, next, approval = "", stepped = 
               {file && broken && !missing && (
                 <NoPreview file={file} message={failed?.message} onDownload={mayDownload && !failed?.shut ? download : undefined} onOpen={editing && editors ? () => openEditor(file) : undefined} />
               )}
-              {/* One gone, or out of reach, says it can't be shown: the download is still offered where it was. */}
-              {missing && <NoPreview file={file} unreachable onDownload={file && mayDownload ? download : undefined} />}
+              {missing && <Went why={missing} />}
               {file && !broken && shown === "image" && <ImageView key={file.id} {...viewer} onNatural={setNatural} room={frame} />}
               {file && !broken && paged(shown) && <PdfView key={file.id} {...viewer} as={shown} onDocument={setPdf} />}
               {file && !broken && drawnByOffice(shown) && <OfficeView key={file.id} {...viewer} />}
@@ -491,17 +487,17 @@ export function Preview({ id, onClose, previous, next, approval = "", stepped = 
                 </button>
               )}
             </div>
-            {talk.beside && cards && <CommentCards {...cards} />}
+            <Boxes>{talk.beside && cards && <CommentCards key={talk.back} {...cards} />}</Boxes>
           </div>
         </div>
-        {talk.up && cards && <CommentSheet {...cards} onClose={talk.putAway} />}
+        <Boxes>{talk.up && cards && <CommentSheet key={talk.back} {...cards} onClose={talk.putAway} />}</Boxes>
         {file && (signs.panel || beside) && (
           <div className="pv-side">
-            {signs.panel ?? film.pane ?? (beside === "labels" ? <LabelPanel file={file} onClose={() => setSide(null)} />
+            <Boxes>{signs.panel ?? film.pane ?? (beside === "labels" ? <LabelPanel file={file} onClose={() => setSide(null)} />
               : beside === "limits" ? <RestrictionsPane file={file} onClose={() => setSide(null)} /> : (
               <Details of={file} onClose={() => setSide(null)} title={t(beside === "approvals" ? "details.tabApprovals" : "menu.details")}
                 only={beside === "approvals" ? "approvals" : "details"} approval={approvals.at} ask={approvals.ask} onApproval={approvals.onOpened} />
-            ))}
+            ))}</Boxes>
           </div>
         )}
       </div>

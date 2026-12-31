@@ -66,6 +66,9 @@ func (api *API) ResumeImports() {
 func (api *API) importSoon() {
 	go func() {
 		defer func() { guarded.Note("starting the waiting imports", recover()) }()
+		if !api.unheld() {
+			return
+		}
 		api.importing.mutex.Lock()
 		defer api.importing.mutex.Unlock()
 		if api.importing.running == nil {
@@ -131,9 +134,10 @@ type importStop string
 
 func (stop importStop) Error() string { return importReason(string(stop)) }
 
-// errImportEnded is an import stopped or put away while it ran: nothing is
-// written any more. errImportWaits is one with nothing to do until more of
-// it has come.
+// errImportEnded is an import stopped or put away while it ran, or one that
+// is another server's to go on with now (work_held.go): nothing is written
+// any more. errImportWaits is one with nothing to do until more of it has
+// come.
 var (
 	errImportEnded = errors.New("drive: the import was stopped")
 	errImportWaits = errors.New("drive: the import waits for more of it")
@@ -333,6 +337,9 @@ func (tally *importTally) left(path, reason, message string, count int64) {
 
 // commit runs a turn's write with its tally, while the import still goes on.
 func (run *importRun) commit(ctx context.Context, write func(querier, *importTally) error) error {
+	if run.api.workHeld() {
+		return errImportEnded
+	}
 	tx, err := run.api.store.DB().BeginTx(ctx, nil)
 	if err != nil {
 		return err

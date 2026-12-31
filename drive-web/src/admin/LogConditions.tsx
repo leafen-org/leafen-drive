@@ -11,6 +11,8 @@ import { span, type Filter, type Filtered } from "./Filters";
 import { PersonField } from "./parts";
 import type { Notify } from "./useAdmin";
 
+/** What a log is narrowed by: `field` is what the server is asked for it by as a condition. */
+export type LogFilter = Filter & { field: string };
 type Operator = LogTest["operator"];
 type Test = { key: number; of?: undefined; filter: string; operator: Operator; value: string; person?: AdminUser };
 /** Conditions and groups of them, and how they are joined; `key` is each one's own on the screen. */
@@ -29,7 +31,7 @@ let last = 0;
 const fresh = (filter: Filter, value = "", operator = operators(filter)[0], person?: AdminUser): Test => ({ key: ++last, filter: filter.id, operator, value, person });
 
 /** The filters on as conditions that must all be met. */
-export function fromFilters(filters: Filter[], on: Filtered): Group {
+export function fromFilters(filters: LogFilter[], on: Filtered): Group {
   const tests = filters.filter((filter) => on[filter.id]).flatMap((filter): Test[] => {
     const { value, person } = on[filter.id];
     if (filter.kind !== "dates") return [fresh(filter, value, undefined, person)];
@@ -42,17 +44,17 @@ export function fromFilters(filters: Filter[], on: Filtered): Group {
 const testsOf = (group: Group): Test[] => group.of.flatMap((each) => (each.of ? testsOf(each) : [each]));
 
 /** The conditions as the server takes them, a day by the person's own clock: its first moment on, or till its last. */
-export function written(group: Group, filters: Filter[]): Written | null {
+export function written(group: Group, filters: LogFilter[]): Written | null {
   const of = group.of.flatMap((each): Written[] => {
     if (each.of) return [written(each, filters) ?? []].flat();
     const filter = filters.find(({ id }) => id === each.filter)!;
     const value = filter.kind === "dates" ? new Date(`${each.value}T${each.operator === "after" ? "00:00:00" : "23:59:59.999"}`).toISOString() : each.value.trim();
-    return [{ test: { field: filter.field!, operator: each.operator, value } }];
+    return [{ test: { field: filter.field, operator: each.operator, value } }];
   });
   return of.length ? { op: group.op, of } : null;
 }
 
-export function LogConditions({ group, change, filters, search, notify }: { group: Group; change: (group: Group) => void; filters: Filter[]; search: () => void; notify: Notify }) {
+export function LogConditions({ group, change, filters, search, notify }: { group: Group; change: (group: Group) => void; filters: LogFilter[]; search: () => void; notify: Notify }) {
   const form = useRef<HTMLFormElement>(null);
   // Said once a search is asked for: which conditions have no value yet.
   const [missing, setMissing] = useState(false);

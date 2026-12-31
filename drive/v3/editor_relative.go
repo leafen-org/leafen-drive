@@ -66,10 +66,18 @@ func (api *API) mayWriteBeside(ctx context.Context, q querier, person member, it
 		return cannotAddBeside
 	}
 	if !held {
-		if folder, err := api.besideIt(ctx, q, person, item); err != nil {
+		folder, err := api.besideIt(ctx, q, person, item)
+		if err != nil {
 			return err
 		} else if folder == nil {
 			return cannotAddBeside
+		}
+		if person.heldInside {
+			if out, err := api.readOutside(ctx, q, folder); err != nil {
+				return err
+			} else if out {
+				return cannotAddBeside
+			}
 		}
 	}
 	var refusal *apiError
@@ -92,10 +100,11 @@ func (err *apiError) AnswerWOPI(response http.ResponseWriter) {
 	writeFailure(response, err)
 }
 
-// PutRelativeFile saves content as a copy beside the file. As PutFile, the
-// content is stored between a check and the change, outside a transaction.
+// PutRelativeFile saves content as a copy beside the file, and answers the
+// version it is there. As PutFile, the content is stored between a check and
+// the change, outside a transaction.
 func (api *API) PutRelativeFile(ctx context.Context, token, fileID, name string, suggested, overwrite bool, body io.Reader, size int64,
-	request *http.Request) (wopi.RelativeFile, error) {
+	request *http.Request) (wopi.RelativeFile, string, error) {
 	// A Hangul copy is of the form its bytes are, whatever its name says.
 	buffered := bufio.NewReader(body)
 	head, _ := buffered.Peek(formBytes)
@@ -104,7 +113,7 @@ func (api *API) PutRelativeFile(ctx context.Context, token, fileID, name string,
 	}
 	check, err := api.store.DB().BeginTx(ctx, nil)
 	if err != nil {
-		return wopi.RelativeFile{}, err
+		return wopi.RelativeFile{}, "", err
 	}
 	first, err := aim(check)
 	_ = check.Rollback()
@@ -115,15 +124,16 @@ func (api *API) PutRelativeFile(ctx context.Context, token, fileID, name string,
 		err = notBesideDistributed
 	}
 	if err != nil {
-		return wopi.RelativeFile{}, err
+		return wopi.RelativeFile{}, "", err
 	}
 	stored, err := api.putContent(request, buffered, size, first.mimeType, first.name)
 	if err != nil {
-		return wopi.RelativeFile{}, err
+		return wopi.RelativeFile{}, "", err
 	}
 	stored.locale = localeSaid(request.Header, first.mimeType)
 	var of tokenOf
 	var made besideCopy
+	var version string
 	newID, newToken, same, err := func() (string, string, bool, error) {
 		tx, err := api.store.DB().BeginTx(ctx, nil)
 		if err != nil {
@@ -138,6 +148,9 @@ func (api *API) PutRelativeFile(ctx context.Context, token, fileID, name string,
 			newID = made.over.ID
 			stored.mimeType = made.mimeType
 			_, same, err = api.saveFromEditor(ctx, tx, made.person, made.over, made.role, stored, made.mimeType, savedKind)
+			if err == nil {
+				err = cameOver(ctx, tx, made.item.ID, newID)
+			}
 		} else {
 			change := fileChangeWire{Name: &made.name, Parents: []string{made.item.Parent.String}}
 			if made.id != "" {
@@ -154,6 +167,9 @@ func (api *API) PutRelativeFile(ctx context.Context, token, fileID, name string,
 		if err != nil {
 			return "", "", false, err
 		}
+		if err = tx.QueryRowContext(ctx, `SELECT head_revision_id FROM files WHERE id = ?`, newID).Scan(&version); err != nil {
+			return "", "", false, err
+		}
 		if of, err = api.tokenGivenTo(ctx, tx, token); err != nil {
 			return "", "", false, err
 		}
@@ -168,7 +184,7 @@ func (api *API) PutRelativeFile(ctx context.Context, token, fileID, name string,
 		api.letGo(request, stored)
 	}
 	if err != nil {
-		return wopi.RelativeFile{}, err
+		return wopi.RelativeFile{}, "", err
 	}
 	// The editor's server goes on with the copy by Url, as it reached this
 	// file; its person by HostEditUrl.
@@ -176,11 +192,11 @@ func (api *API) PutRelativeFile(ctx context.Context, token, fileID, name string,
 	if of.outside != "" {
 		from, err := api.outsideSource(ctx, of)
 		if err != nil {
-			return wopi.RelativeFile{}, err
+			return wopi.RelativeFile{}, "", err
 		}
 		link, page = from+link, of.origin+outsideEditorPage(of.outside, newID)
 	}
-	return wopi.RelativeFile{HostEditURL: page, Name: made.name, URL: link}, nil
+	return wopi.RelativeFile{HostEditURL: page, Name: made.name, URL: link}, version, nil
 }
 
 // aimCopy is where a copy of the token's file goes, in a transaction: the

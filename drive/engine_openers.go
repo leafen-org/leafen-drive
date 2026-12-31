@@ -135,9 +135,8 @@ func (service *Service) openerScreen(ctx context.Context, userID, pack, entry st
 	return engineRoot + pkg.Hash + "/" + engineAddress(key, userID, pkg.Hash) + "/" + entry, nil
 }
 
-// blank is a package's blank file for a person, in the language they read
-// Leafen in where it is a Word file, a spreadsheet or a presentation
-// (engine_template_language.go), as the drive's New makes one.
+// blank is a package's blank file for a person, a Word file, a spreadsheet or
+// a presentation as they start one (blankFor), as the drive's New makes one.
 func (service *Service) blank(ctx context.Context, userID, pack, template string) ([]byte, error) {
 	pkg, found, err := service.engineFor(ctx, userID, pack)
 	if err != nil || !found {
@@ -148,11 +147,9 @@ func (service *Service) blank(ctx context.Context, userID, pack, template string
 		return nil, err
 	}
 	name := path.Base(template)
-	if _, written := map[string]bool{"blank.docx": true, "blank.xlsx": true, "blank.pptx": true}[name]; written && service.checks.Language != nil {
-		if code, err := service.checks.Language(ctx, userID); err == nil {
-			if theirs := blankInLanguage(name, data, code); theirs != nil {
-				return theirs, nil
-			}
+	if _, written := map[string]bool{"blank.docx": true, "blank.xlsx": true, "blank.pptx": true}[name]; written {
+		if theirs := service.blankFor(ctx, userID, name, data); theirs != nil {
+			return theirs, nil
 		}
 	}
 	return data, nil

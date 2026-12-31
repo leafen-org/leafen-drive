@@ -3,7 +3,9 @@
 // typed — or, once it is pressed and before anything is typed, those the
 // person may mean. An address is taken as it is written, too.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { fieldEnter, imeComposing } from "@leafen/shared-web/fieldKeyBoundary";
+import { soNamedFirst } from "@leafen/shared-web/soNamed";
 import { takesValues, typedValues, valuesSoFar } from "@leafen/shared-web/typedValues";
 import { api, type Group, type Person } from "../api";
 import { t } from "../i18n";
@@ -101,7 +103,7 @@ export function PeopleField({ label, chips, onChips, focus = true, groups = true
     // An address nobody here has is offered as it is written.
     const written = chipOf(asked);
     const own = written && found.text === asked && !people.length && !gathered.length ? [{ chip: written, under: written.name }] : [];
-    return [...people, ...gathered, ...own].filter(({ chip }) => !picked.has(chip.key));
+    return soNamedFirst([...people, ...gathered, ...own].filter(({ chip }) => !picked.has(chip.key)), asked, ({ chip }) => [chip.name, chip.address]);
   }, [found, chips, about.user, asked, self, groups, except]);
   const full = chips.length >= most;
   const showing = open && !full && offered.length > 0 && (asked !== "" || !typed);
@@ -190,7 +192,7 @@ export function PeopleField({ label, chips, onChips, focus = true, groups = true
           )}
         </span>
       </Field>
-      {showing && <Offers offered={offered} at={at} onAt={setAt} onPick={add} onClose={() => setOpen(false)} />}
+      <Boxes>{showing && <Offers offered={offered} at={at} onAt={setAt} onPick={add} onClose={() => setOpen(false)} />}</Boxes>
     </div>
   );
 }
@@ -204,7 +206,7 @@ function Offers({ offered, at, onAt, onPick, onClose }: {
       {offered.map(({ chip, under }, index) => (
         <button
           key={chip.key} type="button" role="option" aria-selected={index === at} className={`people-offer${index === at ? " at" : ""}`}
-          onMouseEnter={() => onAt(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => onPick(chip)}
+          onMouseMove={() => onAt(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => onPick(chip)}
         >
           <Face name={chip.name} group={Boolean(chip.groupId)} />
           <span className="people-names">

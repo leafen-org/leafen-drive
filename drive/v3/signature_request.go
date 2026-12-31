@@ -209,7 +209,7 @@ func (api *API) copyToSign(ctx context.Context, q querier, person member, id, re
 	if err := api.roomFor(ctx, q, person, made, found.size); err != nil {
 		return nil, "", nil, err
 	}
-	if err := copyThumbnail(ctx, q, source.ID, made); err != nil {
+	if err := errors.Join(copyThumbnail(ctx, q, source.ID, made), cameAsWell(ctx, q, source.ID, made)); err != nil {
 		return nil, "", nil, err
 	}
 	item, role, err = api.find(ctx, q, person, made, "writer")

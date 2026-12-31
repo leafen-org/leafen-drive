@@ -72,7 +72,8 @@ func (api *API) groupFor(ctx context.Context, person member, key string) (direct
 		if group.ID == key {
 			return group, nil
 		}
-		if strings.EqualFold(group.Name, key) {
+		// Two of one name are listed each with its connection's, by which either is named too.
+		if strings.EqualFold(group.Own, key) || strings.EqualFold(group.Name, key) {
 			named = append(named, group)
 		}
 	}

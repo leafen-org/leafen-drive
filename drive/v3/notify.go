@@ -99,8 +99,8 @@ func (api *API) UseDelivery(server *delivery.Server) {
 	api.delivery.mutex.Lock()
 	defer api.delivery.mutex.Unlock()
 	api.delivery.server = server
-	api.delivery.mail = server.MailOutbox(delivery.MailQueue{Store: store, Table: "drive_mail_outbox", Operation: "drive-mail", Letter: api.letter})
-	api.delivery.push = server.PushOutbox(delivery.PushQueue{Store: store, Table: "drive_push_outbox", Operation: "drive-push", Push: api.push})
+	api.delivery.mail = server.MailOutbox(delivery.MailQueue{Store: store, Table: "drive_mail_outbox", Data: "drive", Operation: "drive-mail", Letter: api.letter})
+	api.delivery.push = server.PushOutbox(delivery.PushQueue{Store: store, Table: "drive_push_outbox", Data: "drive", Operation: "drive-push", Push: api.push, Unread: api.waits})
 	server.RunWhile(api.teller.opening, api.delivery.mail)
 	server.RunWhile(api.teller.opening, api.delivery.push)
 }

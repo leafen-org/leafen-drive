@@ -126,7 +126,7 @@
 .pv-held { grid-row: 3; margin: 8px 16px 0; padding: 10px 16px; border-radius: 8px; background: var(--preview-tool); color: var(--preview-ink); }
 .pv-hint {
   position: absolute; z-index: 2; top: 8px; left: 50%; translate: -50% 0; display: flex; align-items: center; /* physical: centred on its own box in either direction */
-  gap: 24px; min-width: 364px; height: 44px; padding-block: 0; padding-inline: 16px 4px; border-radius: 8px;
+  gap: 24px; min-width: min(364px, 100vw - 16px); min-height: 44px; padding-block: 0; padding-inline: 16px 4px; border-radius: 8px;
   background: var(--preview-hint); color: var(--preview-hint-ink);
 }
 .pv-hint .icon-button { margin-inline-start: auto; color: inherit; }
@@ -256,6 +256,7 @@
 .pv-sheet .sheets { height: 40px; align-items: center; padding-block: 0; padding-inline: 46px 16px; background: var(--preview-ground); }
 /* One the pages' own preview draws, in a frame that scrolls by itself (FramedView.tsx). */
 .pv-framed, .pv-framed-place { flex: 1; display: flex; min-width: 0; min-height: 0; }
+.pv-framed-place[hidden] { display: none; }
 /* One the server draws (PdfView.tsx): its pages one after another from the corner, over tabs like those. */
 .pv-sheet-pages { flex: 1; min-height: 0; overflow: auto; outline: none; }
 .pv-sheet-pages > .pv-page { box-shadow: none; }

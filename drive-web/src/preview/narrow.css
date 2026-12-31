@@ -4,7 +4,6 @@
   .pv-ground { --start: 0px !important; }
   .preview .pv-step { top: auto; bottom: 16px; }
   .pv-head { gap: 4px; padding: 0 8px; }
-  .pv-split > button:first-child { max-width: 120px; overflow: hidden; }
   /* Its menus scroll where they are wider than their room, as in some languages, faded at the end that has more of them. */
   .pv-menus { --before: 0px; --after: 0px; overflow-x: auto; scroll-padding-inline: 32px; scrollbar-width: none; }
   .pv-menus.back { --before: 32px; }

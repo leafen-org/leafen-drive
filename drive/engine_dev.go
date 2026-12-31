@@ -38,6 +38,11 @@ func init() {
 		}
 		return nil
 	})
-	devEngine = &enginePackage{Version: "dev", Hash: fmt.Sprintf("dev-%x", sum.Sum(nil)[:8]), Files: os.DirFS(absolute)}
+	files, err := withSpokenPages(os.DirFS(absolute))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "leafen: development office engines: %v\n", err)
+		os.Exit(2)
+	}
+	devEngine = &enginePackage{Version: "dev", Hash: fmt.Sprintf("dev-%x", sum.Sum(nil)[:8]), Files: files}
 	fmt.Fprintf(os.Stderr, "leafen: development office engines: serving %s\n", absolute)
 }

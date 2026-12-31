@@ -8,7 +8,7 @@
   .named-only > span, .picker-path > span, .picker-here > span:last-child, .picker-step > button,
   .picker-where > span:last-child, .picker-row > .grow, .caption-picker-name > span, .chip-label, .label-title, .signer-name > span,
   .sign-field-label, .setup-title, .vault-name, .vault-owner, .ac-link, .ac-organization, .ac-sd-name, .ac-taker > .grow, .ac-template > .grow, .ac-log td,
-  .pv-archive td > span, .pv-who b, .pv-people small
+  .pv-archive td > span, .pv-who b, .pv-people small, .person-pick .grow > span
 ) {
   unicode-bidi: plaintext;
   text-align: -webkit-match-parent;

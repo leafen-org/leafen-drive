@@ -4,6 +4,8 @@
 // over the item, each going from the role it gives to the one chosen, or to
 // none; a mark between them stands for the folders on the way. A link's access
 // is asked about the same way, the link going to restricted, or to a role.
+import { useState } from "react";
+import { noSecondPress } from "@leafen/shared-web/pressTwice";
 import type { DriveFile } from "../api";
 import { shownKind } from "../format";
 import { t, type MessageKey } from "../i18n";
@@ -17,6 +19,7 @@ export type ParentTree = { folder: DriveFile; item: DriveFile; was: [string, str
 
 export function ParentAsk({ tree, busy, onYes, onNo }: { tree: ParentTree; busy: boolean; onYes: () => void; onNo: () => void }) {
   useEscape(onNo);
+  const [notTwice] = useState(noSecondPress);
   const keyboard = useDialogKeyboard();
   const about = `share.${tree.to === null ? "remove" : "lower"}${tree.link ? "Link" : "Parent"}`;
   const title = t(`${about}Title` as MessageKey);
@@ -33,7 +36,7 @@ export function ParentAsk({ tree, busy, onYes, onNo }: { tree: ParentTree; busy:
     </>
   );
   return (
-    <div className="scrim over" onMouseDown={(event) => event.target === event.currentTarget && onNo()}>
+    <div className="scrim over" {...notTwice} onMouseDown={(event) => event.target === event.currentTarget && onNo()}>
       <div className="share-confirm parent-ask" {...keyboard} role="alertdialog" aria-label={title}>
         <h2 className="dialog-title">{title}</h2>
         <p>

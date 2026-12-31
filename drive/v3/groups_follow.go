@@ -53,7 +53,7 @@ func (api *API) FollowGroups() {
 	}
 	// upTo is what the server and the drive said of the groups as they were last taken up.
 	upTo, said := "", ""
-	for {
+	for api.unheld() {
 		var err error
 		rest := groupsEvery
 		if guarded.Run("following the company's groups", func() { upTo, err = api.followGroups(opening, upTo) }) {

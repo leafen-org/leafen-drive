@@ -58,11 +58,26 @@ func davRemember(userID, folder, name string, gone davGone) {
 func davRecall(userID, folder, name string) (davGone, bool) {
 	davTrail.Lock()
 	defer davTrail.Unlock()
+	gone, ok := davGoneNow(userID, folder, name)
+	if ok {
+		delete(davTrail.gone, davKey(userID, folder, name))
+	}
+	return gone, ok
+}
+
+// davLast is what davRecall will answer, left as it is.
+func davLast(userID, folder, name string) (davGone, bool) {
+	davTrail.Lock()
+	defer davTrail.Unlock()
+	return davGoneNow(userID, folder, name)
+}
+
+// davGoneNow is the document gone from a name a moment ago; davTrail is held.
+func davGoneNow(userID, folder, name string) (davGone, bool) {
 	gone, ok := davTrail.gone[davKey(userID, folder, name)]
 	if !ok || time.Since(gone.at) > davMoment {
 		return davGone{}, false
 	}
-	delete(davTrail.gone, davKey(userID, folder, name))
 	return gone, true
 }
 
@@ -275,6 +290,9 @@ func (api *API) davTakeOver(ctx context.Context, q querier, person member, docum
 	if err := api.applyUpdate(ctx, q, person, document, role, wanted, "", "", body); err != nil {
 		return err
 	}
+	if err := cameOver(ctx, q, save.ID, document.ID); err != nil {
+		return err
+	}
 	if err := api.roomFor(ctx, q, person, document.ID, added); err != nil {
 		return err
 	}
@@ -424,6 +442,9 @@ func (api *API) davCopyOnto(ctx context.Context, q querier, person member, sourc
 		}
 	}
 	if err := api.applyUpdate(ctx, q, person, onto, role, metadata{}, "", "", body); err != nil {
+		return err
+	}
+	if err := cameOver(ctx, q, source.ID, onto.ID); err != nil {
 		return err
 	}
 	return api.roomFor(ctx, q, person, onto.ID, added)

@@ -56,7 +56,7 @@
 .sort-menu .menu-item[aria-checked="true"] { background: var(--menu-on); }
 
 /* An item's menu, and those beside it. */
-.menu.item-menu { min-width: 320px; }
+.menu.item-menu { --least: 320px; }
 
 /* A chip's menu. */
 .chip-menu { min-width: 193px; max-height: 444px; max-height: min(444px, calc(100dvh - 16px)); overflow-y: auto; }
@@ -96,7 +96,8 @@ button.text-button:disabled { color: var(--off-ink); opacity: 1; }
 .person-row.on { background: var(--selected); }
 .person-row .menu-item:hover:not(.disabled) { background: none; }
 .menu-item.person-pick { min-height: 48px; width: 100%; min-width: 0; gap: 14px; padding-block: 0; padding-inline: 14px 12px; text-align: start; }
-.person-pick .grow { display: flex; flex-direction: column; overflow: hidden; line-height: 18px; }
+.person-pick .grow { display: flex; flex-direction: column; line-height: 18px; }
+.person-pick .grow > * { overflow: hidden; text-overflow: ellipsis; }
 .person-pick .muted { font-size: 12px; line-height: 16px; }
 .person-mark { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; color: var(--accent); }
 .person-mark .avatar { width: 24px; height: 24px; font-size: 10px; }
@@ -106,9 +107,9 @@ button.text-button:disabled { color: var(--off-ink); opacity: 1; }
 .person-roles .menu-item { min-height: 40px; }
 .people-menu > .menu-separator { margin: 4px 0; }
 /* The help menu: 320 wide, lines 44 high, the setup guide's line taller with its ring. */
-.help-menu { min-width: 320px; }
+.help-menu { --least: 320px; }
 /* The settings' menu: 320 across, its lines' words 12 in. */
-.gear-menu { min-width: 320px; }
+.gear-menu { --least: 320px; }
 .gear-menu .menu-icon { display: none; }
 .help-menu .menu-item { min-height: 44px; }
 .help-menu .menu-item:has(.setup-progress) { min-height: 58px; }

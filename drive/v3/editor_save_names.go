@@ -63,6 +63,39 @@ func ownNewest(ctx context.Context, q querier, person member, item *file, header
 	return false, nil
 }
 
+// SavedIn is the newest of the file's versions that has in it what the
+// person's own save of that name wrote: the one it made, or one that a later
+// save of the same opening did, "" for none. A page closed in the moment a save
+// of it was on its way may leave the one before that on its device: sent again,
+// that is over a newer version, and nothing of it is missing there.
+func (api *API) SavedIn(ctx context.Context, token, fileID, save string) (string, error) {
+	db := api.store.DB()
+	person, item, _, err := api.editorPerson(ctx, db, token, fileID)
+	if err != nil {
+		return "", err
+	}
+	opening, _, ok := nthSave(save)
+	if !ok || len(save) > longestSaveName {
+		return "", nil
+	}
+	rows, err := db.QueryContext(ctx, `SELECT id, save_name FROM revisions WHERE file_id = ? AND last_modifying_user_id = ?
+		AND substr(save_name, 1, ?) = ? ORDER BY received_time DESC, rowid DESC`, item.ID, person.UserID, len(opening)+1, opening+".")
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var version, made string
+		if err := rows.Scan(&version, &made); err != nil {
+			return "", err
+		}
+		if hasIn(made, save) {
+			return version, nil
+		}
+	}
+	return "", rows.Err()
+}
+
 // hasIn says whether what a save by one name wrote has in it what one by the
 // other did: the same save, or one before it of the same opening.
 func hasIn(name, made string) bool {

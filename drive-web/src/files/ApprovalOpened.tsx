@@ -3,6 +3,7 @@
 // answer, a due time or a cancelling is a card over it; those added, or put in
 // another's place, are picked on a page of the pane.
 import { fieldEnter } from "@leafen/shared-web/fieldKeyBoundary";
+import { noSecondPress } from "@leafen/shared-web/pressTwice";
 import { sentencePlaces } from "@leafen/shared-web/sentencePlaces";
 import { holdsTab, losesTab } from "@leafen/shared-web/tabRest";
 import { useEffect, useState } from "react";
@@ -226,6 +227,7 @@ function AskCard({ asking, busy, message, setMessage, onYes, onNo }: {
   asking: Asking; busy: boolean; message: string; setMessage: (message: string) => void; onYes: () => void; onNo: () => void;
 }) {
   useEscape(onNo);
+  const [notTwice] = useState(noSecondPress);
   const keyboard = useDialogKeyboard();
   // Whole where the pane is low, or was scrolled down what was done.
   useEffect(() => void keyboard.ref.current?.scrollIntoView({ block: "nearest" }), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -235,8 +237,8 @@ function AskCard({ asking, busy, message, setMessage, onYes, onNo }: {
   const words = { approve: "approval.approve", decline: "approval.decline", due: "approval.dueAdd", dueGone: "approval.dueDelete", cancel: "approval.cancel" } as const;
   return (
     <>
-      <div className="scrim clear" onMouseDown={onNo} />
-      <div className="approval-ask" {...keyboard} role="alertdialog" aria-label={title}>
+      <div className="scrim clear" {...notTwice} onMouseDown={onNo} />
+      <div className="approval-ask" {...notTwice} {...keyboard} role="alertdialog" aria-label={title}>
         <h3>{title}</h3>
         {dated ? <p>{t("approval.dueTells")}</p> : (
           <Field label={t("approval.words")} filled={Boolean(message)}>

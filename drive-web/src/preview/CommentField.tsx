@@ -8,6 +8,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fieldEnter, imeComposing } from "@leafen/shared-web/fieldKeyBoundary";
 import { offeredFor, type FoundFor } from "@leafen/shared-web/foundFor";
+import { soNamedFirst } from "@leafen/shared-web/soNamed";
 import { giveWordsBack, wordsBack } from "@leafen/shared-web/wordsBack";
 import { api, type Person } from "../api";
 import { initials } from "../format";
@@ -59,7 +60,12 @@ export function CommentField({ held, initial = "", placeholder, action, focus = 
     if (name === undefined) return setFound(null);
     let live = true;
     const timer = window.setTimeout(() => {
-      api.people(name).then((answer) => live && (setFound({ words: name, all: answer.people.filter((person) => person.emailAddress) }), setAt(0)), () => live && setFound(null));
+      api.people(name).then((answer) => {
+        if (!live) return;
+        const people = answer.people.filter((person) => person.emailAddress);
+        setFound({ words: name, all: soNamedFirst(people, name, (person) => [person.displayName, person.emailAddress]) });
+        setAt(0);
+      }, () => live && setFound(null));
     }, 120);
     return () => {
       live = false;
@@ -154,7 +160,7 @@ export function CommentField({ held, initial = "", placeholder, action, focus = 
         {people.length > 0 && (
           <div className="pv-people" role="listbox">
             {people.map((person, index) => (
-              <div key={person.permissionId} role="option" aria-selected={index === at} onMouseEnter={() => setAt(index)} onMouseDown={(event) => (event.preventDefault(), pick(person))}>
+              <div key={person.permissionId} role="option" aria-selected={index === at} onMouseMove={() => setAt(index)} onMouseDown={(event) => (event.preventDefault(), pick(person))}>
                 <span className="avatar">{initials(person.displayName || person.emailAddress)}</span>
                 <span>
                   <b>{person.displayName || person.emailAddress}</b>

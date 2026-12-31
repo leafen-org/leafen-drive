@@ -3,12 +3,13 @@
 // cut and paste items, ⇧⌘V pastes shortcuts, and the keys of the item menus act
 // on what is picked; the first letters typed find a name.
 import { useEffect, useRef, type RefObject } from "react";
+import { pressedPastes } from "@leafen/shared-web/pressedPastes";
 import { aheadKey, backKey, fromStart, sidesOf, startOf } from "@leafen/shared-web/readingSides";
 import type { DriveFile } from "../api";
 import { t } from "../i18n";
 import { mac, typingIn, useListCommands } from "../shell/keys";
 import type { Actions } from "./actions";
-import { hold, pasted, pastedItems, wordsOf, type Words } from "./clipboard";
+import { hold, holds, pasted, pastedItems, wordsOf, type Words } from "./clipboard";
 import { allCan, canMoveAll, canPutAway } from "./each";
 import { brokenOf } from "./shortcuts";
 import { guideUrl, openOutside } from "../shell/guide";
@@ -61,12 +62,14 @@ function tileAcross(area: HTMLElement | null, id: string, down: boolean): string
   return null;
 }
 
+/** Where a paste key pressed pastes: the folder listed then, whichever is listed as its paste comes. One for every list of the page, as the next may be drawn by then. */
+type Asked = { folder: DriveFile; shortcuts: boolean };
+const pastes = pressedPastes<Asked>();
+
 export function useListKeys(keys: ListKeys): void {
   const latest = useRef(keys);
   latest.current = keys;
   const typed = useRef({ text: "", at: 0 });
-  /** Where a ⌘V pressed pastes, until the paste it brings comes. */
-  const pasting = useRef<{ folder: DriveFile; shortcuts: boolean } | null>(null);
   useListKeyboard(keys);
 
   useListCommands((command) => {
@@ -195,10 +198,11 @@ export function useListKeys(keys: ListKeys): void {
       }
       // ⌘V pastes what the clipboard holds as the browser's paste brings it (onPaste); where none comes, what was held here.
       if (command && !event.altKey && letter === "V" && k.folder) {
-        const folder = k.folder;
-        const shortcuts = event.shiftKey;
-        pasting.current = { folder, shortcuts };
-        window.setTimeout(() => pasting.current?.folder === folder && void pasteInto(null));
+        pastes.press({ folder: k.folder, shortcuts: event.shiftKey }, (asked) => {
+          if (!holds()) return false;
+          void pasteInto(asked, null);
+          return true;
+        });
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       // One held since before the list had the keyboard, as that which answered a dialog, opens nothing.
@@ -228,23 +232,23 @@ export function useListKeys(keys: ListKeys): void {
       }
     };
     // A paste puts the items the clipboard names in the folder listed: copies, a move for a cut, shortcuts for ⇧⌘V.
-    const pasteInto = async (paste: Words | null) => {
-      const k = latest.current;
-      const ask = pasting.current ?? (k.folder && !k.kept ? { folder: k.folder, shortcuts: false } : null);
-      pasting.current = null;
-      if (!ask) return;
+    const pasteInto = async ({ folder, shortcuts }: Asked, paste: Words | null) => {
+      const { actions } = latest.current;
       const items = await pastedItems(paste);
       if (!items) return;
-      if (ask.shortcuts) void k.actions.pasteShortcuts(items.files, ask.folder);
-      else if (items.cut) void k.actions.moveTo(items.files, ask.folder);
-      else void k.actions.pasteCopies(items.files, ask.folder);
+      if (shortcuts) void actions.pasteShortcuts(items.files, folder);
+      else if (items.cut) void actions.moveTo(items.files, folder);
+      else void actions.pasteCopies(items.files, folder);
       pasted(items.cut);
     };
     const onPaste = (event: ClipboardEvent) => {
-      if (typingIn(event.target) || (!pasting.current && (!latest.current.folder || latest.current.kept))) return;
-      event.preventDefault();
+      const press = pastes.came();
+      if (typingIn(event.target)) return;
+      const { folder, kept } = latest.current;
+      const asked = press === "pasted" ? null : press ? press.asked : folder && !kept ? { folder, shortcuts: false } : null;
+      if (press || asked) event.preventDefault();
       const data = event.clipboardData;
-      void pasteInto(data && { html: data.getData("text/html"), text: data.getData("text/plain") });
+      if (asked) void pasteInto(asked, data && { html: data.getData("text/html"), text: data.getData("text/plain") });
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("paste", onPaste);

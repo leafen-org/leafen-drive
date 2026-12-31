@@ -1,6 +1,7 @@
 // The chips that narrow a list: each names its filter and opens its choices;
 // one chosen takes the choice's name and an ✕ that lets it go.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { Apart } from "@leafen/shared-web/boxFault";
 import { fieldEnter, fieldEscape, imeComposing } from "@leafen/shared-web/fieldKeyBoundary";
 import { fromStart, startOf } from "@leafen/shared-web/readingSides";
 import { formatDays } from "../format";
@@ -37,7 +38,7 @@ export function Chip({ label, chosen, onClear, children }: { label: string; chos
           <Icon name="close" size={16} />
         </button>
       )}
-      {at && children(at, () => setAt(null), `[data-chip="${id}"]`)}
+      {at && <Apart onClose={() => setAt(null)}>{children(at, () => setAt(null), `[data-chip="${id}"]`)}</Apart>}
     </span>
   );
 }

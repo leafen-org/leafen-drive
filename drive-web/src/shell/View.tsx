@@ -26,10 +26,13 @@ export const onGround = (event: SyntheticEvent): boolean =>
   event.target instanceof Element && event.target.closest(".view-scroll") !== null &&
   event.target.closest("[data-id], button, a, input, .file-head, .sort-row, .setup, .hover-card, .path-flyout, .menu-layer") === null;
 
+/** What stands over a list's items and is none of them: its head, whose press orders the list anew, and the name of a group of them, as a date's. */
+const heads = ".file-head, .sort-row, .file-group, .grid-group, .inbox-group";
+
 /**
  * Whether a press is on none of the view's items, so what is picked is let go: on its ground, or anywhere on the
- * list's head — a column's name, the button with every order —, whose press orders the list anew.
+ * list's head — a column's name, the button with every order — or on the line that names a group.
  */
 export const offItems = (event: SyntheticEvent): boolean =>
   event.target instanceof Element && event.currentTarget.contains(event.target) &&
-  (event.target.matches(ground) || event.target.closest(".file-head, .sort-row") !== null);
+  (event.target.matches(ground) || event.target.closest(heads) !== null);

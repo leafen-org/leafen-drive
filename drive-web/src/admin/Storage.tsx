@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { Icon } from "../icons";
 import type { StorageApp, StorageUse } from "../storageWire.generated";
 import { adminApi, type UserStorage } from "./adminApi";
+import { DeletedCard } from "./DeletedStorage";
 import { ConsoleLink, Crumbs, PageFoot, Photo } from "./parts";
 import { storageSection } from "./schema";
 import { SettingsSection } from "./SettingsSection";
@@ -81,6 +82,7 @@ export function Storage({ data, notify }: ScreenProps) {
             <ConsoleLink path="list/shareddrives">{t("admin.storage.allDrives")}</ConsoleLink>
           </section>
           {total?.apps && total.apps.length > 0 && <BusiestApps apps={total.apps} />}
+          <DeletedCard notify={notify} />
         </div>
       </div>
     </>

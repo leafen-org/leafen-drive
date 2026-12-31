@@ -13,8 +13,8 @@ import type { AdminUser } from "./adminApi";
 import { called, PersonField } from "./parts";
 import type { Notify } from "./useAdmin";
 
-/** `field` is what the log is asked for it by as a condition (LogConditions.tsx), and `words` a text that is asked for by a part of it. */
-export type Filter = { id: string; label: MessageKey; field?: string } & ({ kind: "text"; words?: boolean } | { kind: "person" | "dates" } | { kind: "choice"; options: { value: string; label: string }[] });
+/** `words` is a text that a log is asked for by a part of (LogConditions.tsx). */
+export type Filter = { id: string; label: MessageKey } & ({ kind: "text"; words?: boolean } | { kind: "person" | "dates" } | { kind: "choice"; options: { value: string; label: string }[] });
 
 /** The filters on, each with its value and how its chip says it. */
 export type Filtered = Record<string, { value: string; shown: string; person?: AdminUser }>;

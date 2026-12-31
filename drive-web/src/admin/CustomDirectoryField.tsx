@@ -2,6 +2,7 @@
 // the window that makes another, or changes or deletes the chosen one. A
 // custom directory is the people of some of the company's groups.
 import { useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { Dialog } from "../dialogs/Dialog";
 import { t } from "../i18n";
 import { Pick } from "../OnePick";
@@ -26,11 +27,11 @@ export function CustomDirectoryField({ data, value, off, change, reload, notify 
         <button className="text-button" disabled={off} onClick={() => setEditing({})}>{t("admin.custom.create")}</button>
         {chosen && <button className="text-button" disabled={off} onClick={() => setEditing(chosen)}>{t("admin.edit")}</button>}
       </span>
-      {editing && <CustomDirectoryDialog data={data} custom={editing} close={() => setEditing(null)} notify={notify} done={(id) => {
+      <Boxes>{editing && <CustomDirectoryDialog data={data} custom={editing} close={() => setEditing(null)} notify={notify} done={(id) => {
         setEditing(null);
         change(id);
         reload("custom");
-      }} />}
+      }} />}</Boxes>
     </div>
   );
 }

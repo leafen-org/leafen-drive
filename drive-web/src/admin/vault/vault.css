@@ -2,6 +2,7 @@
 .vault-form input:not([type="checkbox"], [type="radio"]), .vault-form select { width: 100%; box-sizing: border-box; }
 .vault-days { display: grid; gap: 6px; color: var(--muted); }
 .vault-then { color: var(--muted); }
+.vault-goes { margin: 0; }
 .vault-agree { padding: 12px; border-radius: 4px; background: var(--accent-soft); }
 .vault-settings { padding: 20px 24px 24px; }
 .vault-search { display: grid; min-width: 0; }

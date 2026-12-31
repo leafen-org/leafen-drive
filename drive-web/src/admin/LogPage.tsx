@@ -2,6 +2,7 @@
 // first, narrowed by its filters, a page at a time, each event opening beside
 // the list, and taken out as a CSV file. Nothing here changes a log.
 import { useEffect, useState, type ReactNode } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { endOf } from "@leafen/shared-web/readingSides";
 import { t, type MessageKey } from "../i18n";
 import { Icon } from "../icons";
@@ -10,8 +11,8 @@ import { Pick } from "../OnePick";
 import { useKeyboardBack } from "../shell/keyboardPlace";
 import { downloadCsv } from "./csv";
 import type { LogConditions as Written } from "../logWire.generated";
-import { dates, Filters, span, type Filter, type Filtered } from "./Filters";
-import { fromFilters, LogConditions, written, type Group } from "./LogConditions";
+import { dates, Filters, span, type Filtered } from "./Filters";
+import { fromFilters, LogConditions, written, type Group, type LogFilter } from "./LogConditions";
 import { Crumbs, PageFoot } from "./parts";
 import { day } from "./RestoreDialog";
 import { failed, usePages, type ScreenProps } from "./useAdmin";
@@ -20,7 +21,7 @@ import { failed, usePages, type ScreenProps } from "./useAdmin";
 export type LogLine = { id: string; cells: string[]; facts: [name: string, value: string][] };
 /** A column of a log: one that opens the event, one with whoever did it, and, of a log whose columns are chosen, one that always shows or that begins hidden. */
 export type LogHead = { label: MessageKey; kind?: "opens" | "actor"; fixed?: boolean; off?: boolean };
-/** What a log is asked: the days by the person's own clock, whose, and where a page goes on from; or, of a log asked by conditions, those as the server takes them. */
+/** What a log is asked: the days by the person's own clock, whose, and where a page goes on from; or, asked by conditions, those as the server takes them. */
 export type LogAsked = { startTime: string; endTime: string; userKey: string; conditions: string; pageToken: string; most: number };
 /** The two ways a log is asked: by filters, all of them met, or by conditions put together. */
 const ways = { filters: "admin.log.byFilters", conditions: "admin.log.byConditions" } satisfies Record<string, MessageKey>;
@@ -50,7 +51,7 @@ function readTurned(kept?: string): Record<string, boolean> {
 }
 
 export function LogPage({ path, file, filters, first, heads, wide, columns, over, read, notify, open }: {
-  path: string; file: string; filters: Filter[]; /** What narrows it as it opens. */ first?: Filtered; heads: LogHead[]; wide?: boolean;
+  path: string; file: string; filters: LogFilter[]; /** What narrows it as it opens. */ first?: Filtered; heads: LogHead[]; wide?: boolean;
   /** Where this browser keeps which columns are shown, of a log whose columns are chosen. */ columns?: string;
   /** What stands over its filters. */ over?: ReactNode;
   read: (on: Filtered, asked: LogAsked) => Promise<{ lines: LogLine[]; next?: string }>;
@@ -73,8 +74,6 @@ export function LogPage({ path, file, filters, first, heads, wide, columns, over
     localStorage.setItem(columns!, JSON.stringify(next));
   };
   const title = t(logs.find(([each]) => each === path)![1]);
-  // A log is asked by conditions where every filter says what its column is asked for by.
-  const conditioned = filters.every((filter) => filter.field);
   const turnTo = (to: Way) => {
     const from = JSON.stringify(on);
     // The filters as they are now are the conditions to begin with; what was put together of the same ones stays.
@@ -139,11 +138,9 @@ export function LogPage({ path, file, filters, first, heads, wide, columns, over
           </header>
           <p className="ac-hint"><Icon name="info" size={18} />{t("admin.log.span")}</p>
           {over}
-          {conditioned && (
-            <div className="ac-tabs ac-log-ways" role="tablist">
-              {(Object.keys(ways) as Way[]).map((each) => <button key={each} role="tab" aria-selected={way === each} onClick={() => turnTo(each)}>{t(ways[each])}</button>)}
-            </div>
-          )}
+          <div className="ac-tabs ac-log-ways" role="tablist">
+            {(Object.keys(ways) as Way[]).map((each) => <button key={each} role="tab" aria-selected={way === each} onClick={() => turnTo(each)}>{t(ways[each])}</button>)}
+          </div>
           {way === "conditions" && group
             ? <LogConditions group={group.group} change={(next) => setGroup({ ...group, group: next })} filters={filters} search={() => setSearched(written(group.group, filters))} notify={notify} />
             : <Filters filters={filters} on={on} change={setOn} notify={notify} />}
@@ -182,7 +179,7 @@ export function LogPage({ path, file, filters, first, heads, wide, columns, over
       </div>
       {choosing && <Menu end={choosing.end} y={choosing.y} onClose={() => setChoosing(null)} label={t("admin.drive.columns")}
         items={heads.filter((head) => !head.fixed).map((head) => ({ label: t(head.label), checked: shows(head), onSelect: () => turn(head) }))} />}
-      {shown && <Event facts={shown.facts} close={() => setShown(null)} />}
+      <Boxes>{shown && <Event facts={shown.facts} close={() => setShown(null)} />}</Boxes>
     </>
   );
 }

@@ -64,7 +64,7 @@ func (api *API) listAdminDrives(response http.ResponseWriter, request *http.Requ
 	rows, err := db.QueryContext(ctx, `SELECT d.id, d.name, COALESCE(d.org_unit_id, ''), d.created_time, COALESCE(d.deleted_time, ''),
 		COALESCE(m.email_address, ''), COALESCE(u.bytes, 0), COALESCE(u.items, 0)
 		FROM drives d LEFT JOIN members m ON m.user_id = d.created_by LEFT JOIN usage u ON u.owner_id = '' AND u.drive_id = d.id
-		WHERE d.organization_id = ? AND d.app_id IS NULL AND (? = '' AND (d.deleted_time IS NULL OR d.deleted_time >= ?)
+		WHERE d.organization_id = ? AND d.app_id IS NULL AND (? = '' AND (d.deleted_time IS NULL OR d.deleted_time >= ? AND NOT `+beingErased("d.id")+`)
 			OR d.deleted_time IS NULL AND EXISTS (SELECT 1 FROM permissions p WHERE p.drive_id = d.id
 				AND (`+theirs+` OR `+toDomains+`)))
 		ORDER BY d.name COLLATE NOCASE`,
@@ -115,7 +115,8 @@ func (api *API) listAdminDrives(response http.ResponseWriter, request *http.Requ
 }
 
 // restoreDrive brings back a shared drive deleted in the last 25 days
-// (POST …/sharedDrives/{id}:restore), with all it held.
+// (POST …/sharedDrives/{id}:restore), with all it held; not one that is being
+// erased.
 func (api *API) restoreDrive(response http.ResponseWriter, request *http.Request, person member) {
 	id, ok := strings.CutSuffix(request.PathValue("driveId"), ":restore")
 	if !ok {
@@ -125,7 +126,7 @@ func (api *API) restoreDrive(response http.ResponseWriter, request *http.Request
 	ctx := request.Context()
 	db := api.store.DB()
 	cutoff := time.Now().Add(-driveKept).UTC().Format(timeLayout)
-	result, err := db.ExecContext(ctx, `UPDATE drives SET deleted_time = NULL WHERE id = ? AND organization_id = ? AND app_id IS NULL AND deleted_time >= ?`,
+	result, err := db.ExecContext(ctx, `UPDATE drives SET deleted_time = NULL WHERE id = ? AND organization_id = ? AND app_id IS NULL AND deleted_time >= ? AND NOT `+beingErased("drives.id"),
 		id, person.organizationID, cutoff)
 	if err != nil {
 		writeBackendError(response, err)

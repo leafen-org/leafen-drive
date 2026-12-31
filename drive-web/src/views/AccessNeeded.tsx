@@ -8,6 +8,7 @@ import { Face, MessageField } from "../share/parts";
 import "../share/share.css";
 import { roleName, roles, type Role } from "../share/roles";
 import { leave } from "../shell/AccountMenu";
+import { announce } from "../shell/announcing";
 import { guideUrl } from "../shell/guide";
 import { useDrive } from "../state";
 import { AppDecides } from "./AppBand";
@@ -18,6 +19,8 @@ import { nameTab } from "@leafen/shared-web/tabName";
 
 /** gone: the item was deleted forever, which the person saw: the page says it isn't there. */
 export function AccessNeeded({ id, gone, app }: { id: string; gone?: "file" | "folder"; /** Whose file it is, where an app says who sees it: there is no one to ask. */ app?: DecidingApp }) {
+  // It may come in the place of a folder they were looking at: said to who reads the page by ear.
+  useEffect(() => announce(t(app ? "access.tabTitle" : gone === "folder" ? "gone.folderTitle" : gone ? "gone.title" : "access.title")), []); // eslint-disable-line react-hooks/exhaustive-deps
   return app ? <AppDecides app={app} /> : gone ? <Gone folder={gone === "folder"} /> : <AskAccess id={id} />;
 }
 

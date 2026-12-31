@@ -20,6 +20,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"leafen.org/leafen/internal/nothingdone"
 )
 
 // Root is the path the host answers under.
@@ -52,11 +54,15 @@ type Files interface {
 	// a window closed with its computer, a device left on — so that they go
 	// on here: an operation of Leafen's own, which never takes another's.
 	LetGo(ctx context.Context, token, fileID string) error
+	// SavedIn is the file's version that has in it what one of the person's
+	// own saves wrote, by the name their editor gave it, "" for none: an
+	// operation of Leafen's own, for an editor's save whose answer never came.
+	SavedIn(ctx context.Context, token, fileID, save string) (version string, err error)
 	// PutRelativeFile saves content as a new file beside this one: name
 	// suggested (a fresh name if taken) or relative (taken over only with
-	// overwrite).
+	// overwrite). It answers the version the content is there too.
 	PutRelativeFile(ctx context.Context, token, fileID, name string, suggested, overwrite bool, body io.Reader, size int64,
-		request *http.Request) (RelativeFile, error)
+		request *http.Request) (RelativeFile, string, error)
 	RenameFile(ctx context.Context, token, fileID, lock, name string) (string, error)
 	DeleteFile(ctx context.Context, token, fileID string) error
 }
@@ -204,7 +210,8 @@ func fail(response http.ResponseWriter, err error) {
 		if !errors.Is(err, context.Canceled) {
 			log.Printf("drive: an editor's request couldn't be answered: %v", err)
 		}
-		response.WriteHeader(http.StatusInternalServerError)
+		// A save the drive's file wasn't free for did nothing, and may come again.
+		response.WriteHeader(nothingdone.Status(response.Header(), err))
 	}
 }
 
@@ -327,8 +334,12 @@ func (host *Host) fileOperation(response http.ResponseWriter, request *http.Requ
 		}
 		overwrite, _ := strconv.ParseBool(request.Header.Get("X-WOPI-OverwriteRelativeTarget"))
 		var answer RelativeFile
-		answer, err = host.files.PutRelativeFile(ctx, at, id, name, suggested != "", overwrite, request.Body, request.ContentLength, request)
+		var version string
+		answer, version, err = host.files.PutRelativeFile(ctx, at, id, name, suggested != "", overwrite, request.Body, request.ContentLength, request)
 		if err == nil {
+			// Said as PutFile says it: an editor going on with the copy knows
+			// by it what someone else puts there from then on.
+			response.Header().Set("X-WOPI-ItemVersion", version)
 			writeJSON(response, answer)
 			return
 		}
@@ -342,6 +353,11 @@ func (host *Host) fileOperation(response http.ResponseWriter, request *http.Requ
 		err = host.files.DeleteFile(ctx, at, id)
 	case "LEAFEN_LET_GO":
 		err = host.files.LetGo(ctx, at, id)
+	case "LEAFEN_SAVED_IN":
+		var version string
+		if version, err = host.files.SavedIn(ctx, at, id, request.Header.Get(saveHeader)); err == nil {
+			response.Header().Set("X-WOPI-ItemVersion", version)
+		}
 	case "LEAFEN_RESTORE_VERSION":
 		var version string
 		if version, err = host.files.RestoreVersion(ctx, at, id, lock, request.Header.Get("X-Leafen-Version")); err == nil {

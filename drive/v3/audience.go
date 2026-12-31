@@ -213,6 +213,9 @@ func (api *API) listAudience(response http.ResponseWriter, request *http.Request
 			writeBackendError(response, err)
 			return
 		}
+		if person.readsOnly {
+			resource.Code, resource.Link, resource.Withheld = "", "", []string{"code", "link"}
+		}
 		list = append(list, resource)
 	}
 	writeFields(response, fieldsOr(request, "*"), audienceSessionListWire{Kind: "drive#audienceSessionList", Sessions: list})

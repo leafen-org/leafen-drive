@@ -20,6 +20,8 @@ export function FramedView({ file, onDrawn, onFailed }: Pick<ViewerProps, "file"
   const [drawnOf, setDrawnOf] = useState("");
   // How many times its content was asked for: again where it stopped coming.
   const [asked, setAsked] = useState(0);
+  // Its page doesn't come, the server out of reach: asked for at once.
+  const [again, setAgain] = useState<(() => void) | null>(null);
   useEffect(() => {
     let live = true;
     let letGo = () => undefined as void;
@@ -38,6 +40,7 @@ export function FramedView({ file, onDrawn, onFailed }: Pick<ViewerProps, "file"
           tell.current.onDrawn();
         },
         onEscape: escapeHere,
+        onAway: (now) => live && setAgain(() => now),
       });
       // The frame asks for a password itself, and shows what it draws as it comes.
       setDrawnOf(drawing);
@@ -46,12 +49,19 @@ export function FramedView({ file, onDrawn, onFailed }: Pick<ViewerProps, "file"
       live = false;
       reading.abort();
       letGo();
+      setAgain(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawing, asked]);
   return (
     <div className="pv-framed">
-      <div className="pv-framed-place" ref={place} />
+      <div className="pv-framed-place" ref={place} hidden={again !== null} />
+      {again && (
+        <div className="pv-come" role="status">
+          <span>{t("refused.network")}</span>
+          <button className="pill-button" onClick={again}>{t("app.again")}</button>
+        </div>
+      )}
       {drawnOf !== drawing && <WaitingForFile id={file.id} onAgain={() => setAsked((times) => times + 1)} />}
     </div>
   );

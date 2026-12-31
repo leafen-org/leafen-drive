@@ -434,13 +434,8 @@ func (api *API) seenAs(ctx context.Context, person member, key string) (string, 
 	if err != nil {
 		return "", err
 	}
-	found, err := sight.Find(ctx, key, 8)
-	for _, each := range found {
-		if strings.EqualFold(each.Email, strings.TrimSpace(key)) {
-			return each.ID, err
-		}
-	}
-	return "", err
+	found, _, err := sight.Addressed(ctx, key)
+	return found.ID, err
 }
 
 // takeWaitingShares gives a person the permissions waiting for their

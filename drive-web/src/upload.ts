@@ -1,5 +1,7 @@
 // Files on their way up: the Drive API's resumable upload, in pieces whose
 // progress is told as their bytes arrive.
+import { REFUSAL_HEADERS, refusalWait, waitUnlessAborted } from "@leafen/shared-web/serverBusy";
+import { answeredByItsServer, reachesItsServer } from "@leafen/shared-web/serverHere";
 import { serverPath } from "@leafen/shared-web/serverOrigin";
 import { lookAtServerStandingNow } from "@leafen/shared-web/serverStanding";
 import { fetchSignedIn, keepRenewedSignIn, signRequest } from "@leafen/shared-web/signedInRequests";
@@ -79,14 +81,32 @@ async function sendPiece(person: string, location: string, body: Blob, start: nu
   return made;
 }
 
+type Put = { status: number; received: number; response: Response };
+
+const canceled = () => new ApiError(0, "aborted", "The upload was canceled.");
+
 /**
  * Sends one piece of a content going up in pieces, telling its progress, and
  * gives the server's answer: 308 while it wants more, with how much of the
- * content it has.
+ * content it has. One the server was too busy for, and kept nothing of, goes
+ * again (shared-web serverBusy.ts).
  */
 export async function putPiece(person: string, path: string, body: Blob, start: number, end: number, total: number, onProgress: (loaded: number) => void,
-  signal: AbortSignal): Promise<{ status: number; received: number; response: Response }> {
-  const session = signInOf(person);
+  signal: AbortSignal): Promise<Put> {
+  const started = Date.now();
+  for (let attempt = 0; ; attempt += 1) {
+    const put = await putOnce(person, path, body, start, end, total, onProgress, signal);
+    const wait = await refusalWait(put.response, attempt, started);
+    if (wait === null) return put;
+    await waitUnlessAborted(wait, signal).catch(() => Promise.reject(canceled()));
+  }
+}
+
+async function putOnce(person: string, path: string, body: Blob, start: number, end: number, total: number, onProgress: (loaded: number) => void,
+  signal: AbortSignal): Promise<Put> {
+  const session = signInOf(person), token = session?.token ?? "";
+  const stopped = () => new ApiError(0, "network", "The upload stopped.");
+  if (!await reachesItsServer(token)) throw stopped();
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("PUT", serverPath(path));
@@ -100,14 +120,21 @@ export async function putPiece(person: string, path: string, body: Blob, start: 
       if (request.status === 503) lookAtServerStandingNow();
       const response = new Response(request.status === 308 ? null : request.responseText, {
         status: request.status,
-        headers: { "content-type": request.getResponseHeader("content-type") ?? "", "x-leafen-session-token": request.getResponseHeader("x-leafen-session-token") ?? "" },
+        headers: ["content-type", "x-leafen-session-token", "x-leafen-server", ...REFUSAL_HEADERS].flatMap((name): [string, string][] => {
+          const said = request.getResponseHeader(name);
+          return said === null ? [] : [[name, said]];
+        }),
       });
-      void keepRenewedSignIn(response, session);
-      const range = /-(\d+)$/u.exec(request.getResponseHeader("Range") ?? "");
-      resolve({ status: request.status, received: range ? Number(range[1]) + 1 : end, response });
+      // Another server's answer, at the address for now, is none to this upload (shared-web serverHere.ts).
+      void answeredByItsServer(token, response).then((its) => {
+        if (!its) return reject(stopped());
+        void keepRenewedSignIn(response, session);
+        const range = /-(\d+)$/u.exec(request.getResponseHeader("Range") ?? "");
+        resolve({ status: request.status, received: range ? Number(range[1]) + 1 : end, response });
+      });
     };
-    request.onerror = () => reject(new ApiError(0, "network", "The upload stopped."));
-    request.onabort = () => reject(new ApiError(0, "aborted", "The upload was canceled."));
+    request.onerror = () => reject(stopped());
+    request.onabort = () => reject(canceled());
     signal.addEventListener("abort", () => request.abort(), { once: true });
     request.send(body);
   });

@@ -21,7 +21,7 @@ const labelTitle = `SELECT COALESCE(json_extract(r.body, '$.title'), '') FROM la
 
 // organizationNamed is what the thing a route of the directory's is about is
 // called, by how its address names it.
-func (api *API) organizationNamed(ctx context.Context, person, word, id string) string {
+func (api *API) organizationNamed(ctx context.Context, person, word, id, language string) string {
 	switch word {
 	case "org.deletesUnit":
 		return api.unitSaid(ctx, id)
@@ -33,6 +33,9 @@ func (api *API) organizationNamed(ctx context.Context, person, word, id string) 
 			name = api.groupNamed(ctx, group)
 		} else {
 			name = api.unitSaid(ctx, "id:"+target)
+		}
+		if said, known := settingWord(strings.TrimPrefix(setting, "settings/")); known {
+			setting = said.title.in(language)
 		}
 		return name + " · " + setting
 	case "org.renames":
@@ -50,7 +53,12 @@ func (api *API) organizationNamed(ctx context.Context, person, word, id string) 
 
 // sentNamed is a value a request sends, as a question says it, by where it is
 // in what is sent.
-func (api *API) sentNamed(ctx context.Context, at, value string) string {
+func (api *API) sentNamed(ctx context.Context, at, value, language string) string {
+	if setting, is := strings.CutPrefix(value, "settings/"); is {
+		if said, known := settingWord(setting); known {
+			return said.title.in(language)
+		}
+	}
 	if unit, named := strings.CutPrefix(value, "orgUnits/"); named {
 		return api.unitSaid(ctx, "id:"+strings.TrimPrefix(unit, "id:"))
 	}

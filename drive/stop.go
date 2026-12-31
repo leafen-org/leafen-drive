@@ -2,12 +2,14 @@ package drive
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
 	"leafen.org/leafen/internal/account"
+	"leafen.org/leafen/internal/datafiles"
 	"leafen.org/leafen/leafen-drive/drive/thumbs"
 )
 
@@ -86,4 +88,24 @@ func (service *Service) Shutdown(ctx context.Context) error {
 		return fmt.Errorf("drive: %d events of its log not written as the server stopped", left)
 	}
 	return nil
+}
+
+// StoreTaken writes the drive's log of what happened, kept in memory for a
+// moment, while the drive goes on (app.Service's StoreTaken): its files and
+// all else are in its file as their requests are answered.
+func (service *Service) StoreTaken(ctx context.Context) error {
+	if !service.made.Load() {
+		return nil
+	}
+	if left := service.api.WriteLog(ctx); left > 0 {
+		return fmt.Errorf("drive: %d events of its log not written", left)
+	}
+	return nil
+}
+
+// ChangedSince is the files of a drive.db made or changed since a moment, each
+// with when it was last changed (app.Service's ChangedSince).
+func ChangedSince(ctx context.Context, data *sql.DB, since time.Time) ([]string, error) {
+	return datafiles.Texts(ctx, data, `SELECT id || ' ' || modified_time FROM files
+		WHERE julianday(created_time) > julianday(?1) OR julianday(modified_time) > julianday(?1)`, since.UTC().Format(time.RFC3339Nano))
 }

@@ -19,11 +19,11 @@ export function AdminLog({ data, reload, notify, open }: ScreenProps) {
   return (
     <LogPage path="reporting/audit/admin" file="admin-log" notify={notify} open={open} over={<LogAddresses data={data} reload={reload} notify={notify} hidden={hidden} />}
       filters={[
-        { id: "date", label: "admin.log.date", kind: "dates" },
-        { id: "event", label: "admin.log.event", kind: "choice", options: Object.entries(events).map(([value, label]) => ({ value, label: t(label) })) },
-        { id: "actor", label: "admin.log.actor", kind: "person" },
-        { id: "text", label: "admin.log.description", kind: "text" },
-        { id: "address", label: "admin.log.address", kind: "text" },
+        { id: "date", label: "admin.log.date", field: "time", kind: "dates" },
+        { id: "event", label: "admin.log.event", field: "event_name", kind: "choice", options: Object.entries(events).map(([value, label]) => ({ value, label: t(label) })) },
+        { id: "actor", label: "admin.log.actor", field: "actor", kind: "person" },
+        { id: "text", label: "admin.log.description", field: "description", kind: "text", words: true },
+        { id: "address", label: "admin.log.address", field: "ip_address", kind: "text" },
       ]}
       heads={[{ label: "admin.log.date" }, { label: "admin.log.event" }, { label: "admin.log.description", kind: "opens" }, { label: "admin.log.actor", kind: "actor" }, { label: "admin.log.through" }, { label: "admin.log.address" }]}
       read={async (on, asked) => {

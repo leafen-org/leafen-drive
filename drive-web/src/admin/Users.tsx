@@ -3,6 +3,7 @@
 // suspending and deleting an account and its sign-in are the server's own
 // administration's.
 import { useEffect, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { eachItem } from "../files/each";
 import { t } from "../i18n";
 import { Icon } from "../icons";
@@ -126,7 +127,9 @@ export function Users({ data, reload, notify, open }: ScreenProps) {
           <PageFoot pages={pages} size={size} setSize={setSize} />
         </section>
       </div>
-      {moving && <MoveDialog data={data} name={picked.length === 1 ? called(picked[0]) : t("admin.users.chosen", { count: picked.length })} from="" move={(to) => void move(to)} close={() => setMoving(false)} />}
+      <Boxes>
+        {moving && <MoveDialog data={data} name={picked.length === 1 ? called(picked[0]) : t("admin.users.chosen", { count: picked.length })} from="" move={(to) => void move(to)} close={() => setMoving(false)} />}
+      </Boxes>
     </>
   );
 }

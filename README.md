@@ -5,7 +5,7 @@
 <p align="center"><b>The open-source Google Drive alternative.</b><br>
 Made to let you bring your Google Drive and keep using it the way you do now.</p>
 
-<p align="center"><sub>Version 0.11.0 · comes with Leafen 1.0.0</sub></p>
+<p align="center"><sub>Version 0.11.1 · comes with Leafen 1.0.2</sub></p>
 
 <p align="center">
   <a href="https://leafen.org"><b>Download</b></a> ·

@@ -53,9 +53,10 @@ var linkFiles = sync.OnceValue(func() *storedfiles.Area {
 			}
 			return linkReader{bytes.NewReader(held)}, nil
 		},
-		Delete: func(context.Context, string) error { return nil },
-		List:   func(context.Context, string) ([]storedfiles.Info, error) { return nil, nil },
-		Room:   func(int64) error { return nil },
+		Delete:   func(context.Context, string) error { return nil },
+		List:     func(context.Context, string) ([]storedfiles.Info, error) { return nil, nil },
+		Room:     func(int64) error { return nil },
+		Clearing: func() (func(), bool, error) { return func() {}, true, nil },
 	})
 	area := storedfiles.Register("drive-link-tests", func(context.Context, string) (bool, error) { return true, nil })
 	return &area

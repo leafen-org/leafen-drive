@@ -5,6 +5,7 @@
 // what it holds, what was deleted in it brought back —, or, deleted, brought
 // back within 25 days. Several picked are moved or deleted at once.
 import { useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { endOf } from "@leafen/shared-web/readingSides";
 import { api } from "../api";
 import { Dialog } from "../dialogs/Dialog";
@@ -127,16 +128,18 @@ export function SharedDrivesAdmin({ data, reload, notify }: ScreenProps) {
         </section>
       </div>
       {menu && <Menu end={menu.end} y={menu.y} onClose={() => setMenu(null)} label={t("admin.moreFor", { name: menu.drive.name })} items={items(menu.drive)} />}
-      {doing?.what === "move" && (
-        <MoveDialog data={data} name={one?.name ?? t("admin.drive.picked", { count: doing.drives.length })} from={one?.orgUnitId ?? ""} close={() => setDoing(null)}
-          move={(to) => each(doing.drives, (drive) => moveTo(drive, to), () => t("admin.drive.moved"))} />
-      )}
-      {doing?.what === "restore" && one && (
-        <RestoreDialog name={one.name} restore={(from, to) => adminApi.restoreDriveData(one.id, from, to)} close={() => setDoing(null)} done={reload} notify={notify} />
-      )}
-      {doing?.what === "delete" && (
-        <DeleteDrives drives={doing.drives} close={() => setDoing(null)} remove={() => each(doing.drives, (drive) => adminApi.deleteDrive(drive.id), () => t("admin.drive.deletedNote"))} />
-      )}
+      <Boxes>
+        {doing?.what === "move" && (
+          <MoveDialog data={data} name={one?.name ?? t("admin.drive.picked", { count: doing.drives.length })} from={one?.orgUnitId ?? ""} close={() => setDoing(null)}
+            move={(to) => each(doing.drives, (drive) => moveTo(drive, to), () => t("admin.drive.moved"))} />
+        )}
+        {doing?.what === "restore" && one && (
+          <RestoreDialog name={one.name} restore={(from, to) => adminApi.restoreDriveData(one.id, from, to)} close={() => setDoing(null)} done={reload} notify={notify} />
+        )}
+        {doing?.what === "delete" && (
+          <DeleteDrives drives={doing.drives} close={() => setDoing(null)} remove={() => each(doing.drives, (drive) => adminApi.deleteDrive(drive.id), () => t("admin.drive.deletedNote"))} />
+        )}
+      </Boxes>
     </>
   );
 }

@@ -6,9 +6,9 @@
   grid-area: main; justify-self: center; width: min(768px, calc(100% - 32px)); min-height: 0; display: flex; flex-direction: column;
   margin-bottom: 16px; border-radius: 32px; background: var(--panel); overflow: hidden;
 }
-/* The early-access card stands under it, not over its buttons, where the window is too narrow to have them side by side. */
+/* A card in the window's corner stands under it, not over its buttons, where the window is too narrow to have them side by side. */
 @media (max-width: 1400px) {
-  .frame-alone:not(.with-details) > .rewind { margin-bottom: max(16px, var(--leafen-early-access-room, 0px)); }
+  .frame-alone:not(.with-details) > .rewind { margin-bottom: max(16px, var(--leafen-corner-room, 0px)); }
 }
 /* What scrolls stands 20 in from the card's top and sides, its scroll bar 8 across inside that. */
 .rewind-body { flex: 1; min-height: 0; overflow-y: auto; margin: 20px 20px 0; font-size: 16px; line-height: 24px; }

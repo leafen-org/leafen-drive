@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"leafen.org/leafen/internal/account"
 	"leafen.org/leafen/leafen-drive/drive/wopi"
 )
 
@@ -110,6 +111,10 @@ func (api *API) openEditor(response http.ResponseWriter, request *http.Request, 
 		writeBackendError(response, err)
 		return
 	}
+	if role, err = api.heldInside(ctx, db, &person, signInOf(person), item, role); err != nil {
+		writeBackendError(response, err)
+		return
+	}
 	locked, _ := item.locked()
 	held, err := api.heldBack(ctx, item, item.HeadRevision.String, item.MimeType)
 	if err != nil {
@@ -186,7 +191,7 @@ func (api *API) editorPerson(ctx context.Context, q querier, token, fileID strin
 		return member{}, nil, "", err
 	}
 	if signIn != "" {
-		if alive, err := api.signInAlive(ctx, userID, signIn); err != nil || !alive {
+		if alive, err := api.signInAlive(ctx, userID, signIn, account.GradeContent); err != nil || !alive {
 			return member{}, nil, "", cmp.Or(err, wopi.ErrToken)
 		}
 	}
@@ -205,6 +210,9 @@ func (api *API) editorPerson(ctx context.Context, q querier, token, fileID strin
 	item, role, err := api.find(ctx, q, person, fileID, "reader")
 	if errors.Is(err, errNotFound) || errors.Is(err, errInsufficient) {
 		return member{}, nil, "", wopi.ErrNotFound
+	}
+	if err == nil {
+		role, err = api.heldInside(ctx, q, &person, signIn, item, role)
 	}
 	return person, item, role, err
 }

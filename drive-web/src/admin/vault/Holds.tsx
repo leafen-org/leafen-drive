@@ -2,6 +2,7 @@
 // stands — some people's, or all of a unit's —, with those of the shared
 // drives they are members of where it says so.
 import { useCallback, useEffect, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { Dialog } from "../../dialogs/Dialog";
 import { t } from "../../i18n";
 import { Icon } from "../../icons";
@@ -45,7 +46,7 @@ export function Holds({ data, matter, changed, notify }: ScreenProps & { matter:
           ))}
         </tbody>
       </table>
-      {editing && <HoldDialog key={editing.holdId} data={data} matter={matter} hold={editing} close={() => setEditing(null)} done={() => (notify(t("admin.saved")), done())} notify={notify} />}
+      <Boxes>{editing && <HoldDialog key={editing.holdId} data={data} matter={matter} hold={editing} close={() => setEditing(null)} done={() => (notify(t("admin.saved")), done())} notify={notify} />}</Boxes>
     </>
   );
 }

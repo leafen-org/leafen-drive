@@ -3,7 +3,8 @@
   "name": "drive-log",
   "readers": [
     { "goDir": "drive", "goPackage": "drive", "methods": ["activities.list"] },
-    { "goDir": "../internal/directory/v1", "goPackage": "v1", "records": ["LogActivities"], "answers": true, "methods": ["activities.list"] }
+    { "goDir": "../internal/directory/v1", "goPackage": "v1", "records": ["LogActivities"], "answers": true, "methods": ["activities.list"] },
+    { "goDir": "../internal/directory/conditions", "goPackage": "conditions", "records": ["LogConditions"], "takes": true }
   ],
   "methods": [
     { "goName": "activitiesList", "tsName": "list", "name": "activities.list", "http": { "method": "GET", "path": "/drive/admin/reports/v1/activity/users/{userKey}/applications/{applicationName}" }, "answer": "LogActivities" }
@@ -73,7 +74,7 @@
     {
       "goName": "logConditionsWire",
       "tsName": "LogConditions",
-      "about": "Leafen's: what the parameter conditions of activities.list takes, as JSON,\nwhich the events answered meet beside the other parameters: one test, or an\nop over some, groups at most three levels inside one another and fifty tests\nin all.",
+      "about": "Leafen's: what the parameter conditions of activities.list takes, as JSON,\nwhich the events answered meet beside the other parameters: one test, or an\nop over some, groups at most three levels inside one another and fifty tests\nin all. Every application's log takes them alike.",
       "fields": [
         { "goName": "Op", "jsonName": "op", "goType": "string", "tsType": "\"and\" | \"or\"", "optional": true },
         { "goName": "Of", "jsonName": "of", "goType": "[]logConditionsWire", "tsType": "LogConditions[]", "optional": true },
@@ -85,8 +86,8 @@
       "tsName": "LogTest",
       "about": "One condition of an event.",
       "fields": [
-        { "goName": "Field", "jsonName": "field", "goType": "string", "tsType": "string", "about": "What is asked of: a parameter of the event by its name (doc_id, doc_title,\nowner, new_owner, target_user, visibility, old_visibility, shared_drive_id;\nrule_id and severity of the rules' log), event_name, actor (an address or an\nID), caller, ip_address, or time." },
-        { "goName": "Operator", "jsonName": "operator", "goType": "string", "tsType": "\"is\" | \"is_not\" | \"contains\" | \"not_contains\" | \"after\" | \"before\"", "about": "contains and not_contains are doc_title's, after and before time's, which\nhas no other." },
+        { "goName": "Field", "jsonName": "field", "goType": "string", "tsType": "string", "about": "What is asked of: a parameter of the event by its name (doc_id, doc_title,\nowner, new_owner, target_user, visibility, old_visibility, shared_drive_id;\nrule_id and severity of the rules' log), event_name, actor (an address or an\nID), caller, ip_address, or time. Of admin, the directory's: event_name,\ndescription (a text in what the event names), actor, caller, ip_address, or\ntime." },
+        { "goName": "Operator", "jsonName": "operator", "goType": "string", "tsType": "\"is\" | \"is_not\" | \"contains\" | \"not_contains\" | \"after\" | \"before\"", "about": "contains and not_contains are doc_title's and description's, after and\nbefore time's, which has no other." },
         { "goName": "Value", "jsonName": "value", "goType": "string", "tsType": "string" }
       ]
     }

@@ -2,7 +2,9 @@
 // label on its border, a menu that opens under a button, a question over the
 // window, and how people and groups are drawn in their rows.
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from "react";
+import { Apart, Boxes } from "@leafen/shared-web/boxFault";
 import { fieldEscape } from "@leafen/shared-web/fieldKeyBoundary";
+import { noSecondPress } from "@leafen/shared-web/pressTwice";
 import { sidesOf } from "@leafen/shared-web/readingSides";
 import type { Permission } from "../api";
 import { useDialogKeyboard } from "../dialogs/dialogKeyboard";
@@ -131,7 +133,7 @@ export function ShareWindow({
   return (
     <>
       {shown}
-      {leaving && <Discard onNo={() => setLeaving(false)} onYes={closeDialog} />}
+      <Apart onClose={() => setLeaving(false)}>{leaving && <Discard onNo={() => setLeaving(false)} onYes={closeDialog} />}</Apart>
     </>
   );
 }
@@ -139,9 +141,10 @@ export function ShareWindow({
 /** Asked before a window with changes unsaved closes: its question alone, Discard lit. */
 function Discard({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
   useEscape(onNo);
+  const [notTwice] = useState(noSecondPress);
   const keyboard = useDialogKeyboard();
   return (
-    <div className="scrim over" onMouseDown={(event) => event.target === event.currentTarget && onNo()}>
+    <div className="scrim over" {...notTwice} onMouseDown={(event) => event.target === event.currentTarget && onNo()}>
       <div className="share-confirm share-discard" {...keyboard} role="alertdialog" aria-label={t("share.discardTitle")}>
         <h2 className="dialog-title">{t("share.discardTitle")}</h2>
         <div className="share-confirm-foot dialog-actions">
@@ -156,14 +159,18 @@ function Discard({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
 /** The name over a part of a window: its people, and who its link opens it to. */
 export const PartTitle = ({ name }: { name: "people" | "link" }) => <p className="share-part">{t(`share.part.${name}`)}</p>;
 
-/** A question over the window, which waits under it. */
-export function Confirm({ title, children, yes, no = t("share.cancel"), danger = false, strong = false, busy = false, onYes, onNo }: {
+/** A question over the window, which waits under it, apart from it. */
+export const Confirm = (its: Question) => <Apart onClose={its.onNo}><OpenConfirm {...its} /></Apart>;
+type Question = {
   title: string; children?: ReactNode; yes: string; /** null: there is nothing to choose, only to read. */ no?: string | null; danger?: boolean; /** Its title larger and its yes filled, over a PDF to sign. */ strong?: boolean; busy?: boolean; onYes: () => void; onNo: () => void;
-}) {
+};
+
+function OpenConfirm({ title, children, yes, no = t("share.cancel"), danger = false, strong = false, busy = false, onYes, onNo }: Question) {
   useEscape(onNo);
+  const [notTwice] = useState(noSecondPress);
   const keyboard = useDialogKeyboard();
   return (
-    <div className="scrim over" onMouseDown={(event) => event.target === event.currentTarget && onNo()}>
+    <div className="scrim over" {...notTwice} onMouseDown={(event) => event.target === event.currentTarget && onNo()}>
       <div className={strong ? "share-confirm strong" : "share-confirm"} {...keyboard} role="alertdialog">
         <h2 className="dialog-title">{title}</h2>
         {children}
@@ -234,10 +241,15 @@ export function PickButton({ label, picks, className = "", menuClass = "", start
         {label}
         <span className="pick-caret" aria-hidden />
       </button>
-      {place && <Picks name={name ?? button.current?.textContent ?? undefined} picks={picks} from={place} start={start} className={menuClass} onClose={() => (setPlace(null), button.current?.focus())} />}
+      <Boxes>
+        {place && <Picks name={name ?? button.current?.textContent ?? undefined} picks={picks} from={place} start={start} className={menuClass} onClose={() => (setPlace(null), button.current?.focus())} />}
+      </Boxes>
     </>
   );
 }
+
+/** What the scroll bar of a menu adds to its width. */
+const SCROLL_BAR = 12;
 
 function Picks({ name, picks, from, start, className = "", onClose }: { name?: string; picks: Pick[]; from: DOMRect; start: boolean; className?: string; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -247,14 +259,15 @@ function Picks({ name, picks, from, start, className = "", onClose }: { name?: s
     const menu = box.current?.getBoundingClientRect();
     if (!menu) return;
     const { start: begins, end: ends } = sidesOf(from);
-    const at = start ? begins : ends - menu.width;
     // Where there is no room under its button it opens over it; taller than the room there, it stops 32 from the top and scrolls.
     const below = from.bottom + menu.height + 8 <= window.innerHeight;
     const room = from.top - 32;
+    const scrolls = !below && menu.height > room;
+    const at = start ? begins : ends - menu.width - (scrolls ? SCROLL_BAR : 0);
     const top = below ? from.bottom : Math.max(32, from.top - menu.height);
     const across = start || at < 8 ? { insetInlineStart: Math.max(8, Math.min(at, window.innerWidth - menu.width - 8)) } : { insetInlineEnd: Math.max(8, window.innerWidth - ends) };
     // Held by its end, a menu that grows by its scroll bar grows toward its start.
-    setAt({ ...across, top, ...(!below && menu.height > room ? { maxHeight: room } : {}) });
+    setAt({ ...across, top, ...(scrolls ? { maxHeight: room } : {}) });
   }, [from, start]);
   // The keyboard goes to the choice made, once the menu has its place: what isn't shown takes no focus.
   const placed = at !== null;

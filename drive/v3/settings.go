@@ -8,6 +8,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+
+	"leafen.org/leafen/internal/keptroom"
 )
 
 // A person's drive settings are a resource of Leafen's own, as the Drive API
@@ -64,7 +66,9 @@ func (api *API) readSettings(request *http.Request, person member) (settingsWire
 	if hangul.Valid {
 		offered = &hangul.Bool
 	} else if strings.HasPrefix(api.languageOf(ctx, person.UserID), "ko") {
-		if err := api.offerHangul(ctx, person.UserID); err != nil {
+		// On a full disk it is offered and not kept: it is asked for again as the
+		// drive next opens, which it would keep from opening otherwise.
+		if err := api.offerHangul(ctx, person.UserID); err != nil && !keptroom.Full(err) {
 			return settingsWire{}, err
 		}
 		offered = new(true)

@@ -18,7 +18,7 @@ export function HeadLabels({ file, onAll, before = false }: { file: DriveFile; o
   const first = shownOf(file.labelInfo?.labels, useLabels())[0];
   const card = useRef<HTMLSpanElement>(null);
   const mark = useRef<HTMLSpanElement>(null);
-  const place = usePlaceBefore(mark, card, open && before);
+  const place = usePlace(mark, card, open, before);
   useEffect(() => setOpen(false), [file.id]);
   // As it is drawn away, before the preview around it looks who has the keyboard.
   useLayoutEffect(() => {
@@ -69,8 +69,9 @@ export function HeadLabels({ file, onAll, before = false }: { file: DriveFile; o
   );
 }
 
-/** Where the card stands before the labels: its middle at theirs, 20 from them — or under them, in a window with no room before them. */
-function usePlaceBefore(mark: React.RefObject<HTMLElement | null>, card: React.RefObject<HTMLElement | null>, open: boolean): { style: CSSProperties; under: boolean } | undefined {
+/** Where the card stands: under the labels, from their start or as far before it as the window's end asks; or `before` them, its middle at theirs, 20 from
+   them — or under them too, in a window with no room before them. */
+function usePlace(mark: React.RefObject<HTMLElement | null>, card: React.RefObject<HTMLElement | null>, open: boolean, before: boolean): { style: CSSProperties; under: boolean } | undefined {
   const [place, setPlace] = useState<{ style: CSSProperties; under: boolean }>();
   useLayoutEffect(() => {
     if (!open) return setPlace(undefined);
@@ -78,6 +79,7 @@ function usePlaceBefore(mark: React.RefObject<HTMLElement | null>, card: React.R
       const labels = mark.current?.parentElement?.getBoundingClientRect();
       const { offsetWidth: width = 0, offsetHeight: height = 0 } = card.current ?? {};
       if (!labels) return;
+      if (!before) return setPlace({ under: false, style: { insetInlineStart: Math.min(0, window.innerWidth - 8 - width - sidesOf(labels).start) } });
       const start = sidesOf(labels).start - 20 - width;
       const middle = labels.top + labels.height / 2;
       const top = Math.max(8, Math.min(middle - height / 2, window.innerHeight - 8 - height));
@@ -87,6 +89,6 @@ function usePlaceBefore(mark: React.RefObject<HTMLElement | null>, card: React.R
     follow();
     window.addEventListener("resize", follow);
     return () => window.removeEventListener("resize", follow);
-  }, [open, mark, card]);
+  }, [open, mark, card, before]);
   return place;
 }

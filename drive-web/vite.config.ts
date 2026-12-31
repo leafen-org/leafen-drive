@@ -56,7 +56,8 @@ function installManifest(app: { names: Record<"en" | "ko", AppNames>; start: str
 export default defineConfig({
   base: "/drive/",
   plugins: [
-    react(),
+    // A way through the screens said in a line is drawn whole (shared-web/src/waysWhole).
+    react({ jsxImportSource: "@leafen/shared-web/waysWhole" }),
     installManifest({
       names: { en: { name: "Leafen Drive", shortName: "Drive" }, ko: { name: "리펜 드라이브", shortName: "드라이브" } },
       start: "/drive/home",

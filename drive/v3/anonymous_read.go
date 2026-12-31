@@ -230,7 +230,7 @@ func (api *API) readCaptions(response http.ResponseWriter, request *http.Request
 		writeBackendError(response, err)
 		return
 	}
-	rows, err := api.store.DB().QueryContext(request.Context(), `SELECT id, language, name FROM caption_tracks WHERE file_id = ? AND enabled = 1 ORDER BY created_time, id`, item.ID)
+	rows, err := api.store.DB().QueryContext(request.Context(), `SELECT c.id, c.language, c.name FROM caption_tracks c WHERE c.file_id = ? AND c.enabled = 1`+captionOrder, item.ID)
 	if err != nil {
 		writeBackendError(response, err)
 		return

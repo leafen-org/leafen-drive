@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"leafen.org/leafen/internal/keptroom"
 	"leafen.org/leafen/internal/searchengine"
 )
 
@@ -40,6 +41,10 @@ func (api *API) findText(ctx context.Context, person member, asked *placeAsk) te
 			return nil, false, nil
 		}
 		behind, err := api.catchUpTurn(ctx, time.Now().Add(catchUpWait))
+		if keptroom.Full(err) {
+			// The index is read as it is where the disk has no room to write in it.
+			behind, err = true, nil
+		}
 		if err != nil {
 			return nil, false, err
 		}

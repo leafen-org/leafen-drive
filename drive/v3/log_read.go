@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"leafen.org/leafen/internal/directory"
+	"leafen.org/leafen/internal/directory/conditions"
 )
 
 // The administrators read the drive's log (log.go) as Google's Admin SDK
@@ -68,9 +69,9 @@ func (api *API) answerLog(response http.ResponseWriter, request *http.Request, p
 		}
 		size = min(asked, 1000)
 	}
-	conditions, args := []string{"log = ?"}, []any{of}
+	where, args := []string{"log = ?"}, []any{of}
 	meet := func(condition string, values ...any) {
-		conditions, args = append(conditions, condition), append(args, values...)
+		where, args = append(where, condition), append(args, values...)
 	}
 	if token := query.Get("pageToken"); token != "" {
 		at, ok := stampOf(token)
@@ -98,10 +99,11 @@ func (api *API) answerLog(response http.ResponseWriter, request *http.Request, p
 		return
 	}
 	asking := logAsking{api: api, person: person, without: handed}
-	wanted := slices.DeleteFunc([][3]string{{"event_name", "is", query.Get("eventName")}, {fieldTitle, "contains", strings.TrimSpace(query.Get("query"))},
-		{"caller", "is", query.Get("caller")}, {fieldAddress, "is", query.Get("actorIpAddress")}}, func(each [3]string) bool { return each[2] == "" })
+	wanted := slices.DeleteFunc([]conditions.Test{{Field: "event_name", Operator: conditions.Is, Value: query.Get("eventName")},
+		{Field: fieldTitle, Operator: conditions.Contains, Value: strings.TrimSpace(query.Get("query"))}, {Field: "caller", Operator: conditions.Is, Value: query.Get("caller")},
+		{Field: fieldAddress, Operator: conditions.Is, Value: query.Get("actorIpAddress")}}, func(each conditions.Test) bool { return each.Value == "" })
 	if key := request.PathValue("userKey"); key != "all" {
-		wanted = append(wanted, [3]string{fieldActor, "is", key})
+		wanted = append(wanted, conditions.Test{Field: fieldActor, Operator: conditions.Is, Value: key})
 	}
 	for _, filter := range strings.Split(query.Get("filters"), ",") {
 		if filter == "" {
@@ -112,10 +114,10 @@ func (api *API) answerLog(response http.ResponseWriter, request *http.Request, p
 			writeInvalid(response, "Invalid value for filters: "+filter)
 			return
 		}
-		wanted = append(wanted, [3]string{name, "is", value})
+		wanted = append(wanted, conditions.Test{Field: name, Operator: conditions.Is, Value: value})
 	}
 	for _, each := range wanted {
-		condition, values, err := asking.met(ctx, each[0], each[1], each[2])
+		condition, values, err := asking.met(ctx, each)
 		if err != nil {
 			writeFailure(response, err)
 			return
@@ -130,7 +132,7 @@ func (api *API) answerLog(response http.ResponseWriter, request *http.Request, p
 		}
 		meet(condition, values...)
 	}
-	items, next, err := api.readLog(ctx, person, of, strings.Join(conditions, " AND "), args, size, handed)
+	items, next, err := api.readLog(ctx, person, of, strings.Join(where, " AND "), args, size, handed)
 	if err != nil {
 		writeBackendError(response, err)
 		return

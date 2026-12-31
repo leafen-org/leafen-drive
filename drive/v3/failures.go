@@ -4,9 +4,13 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net/http"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"leafen.org/leafen/internal/keptroom"
+	"leafen.org/leafen/internal/nothingdone"
 )
 
 // errNoStoredFiles is a server whose drive was given nowhere to keep its files' content.
@@ -29,4 +33,19 @@ func noteFailure(err error) {
 		frame, more = frames.Next()
 	}
 	log.Printf("drive: a request couldn't be answered (%s:%d): %v", filepath.Base(frame.File), frame.Line, err)
+}
+
+// writeBackendError answers what the drive couldn't do now. The answer says
+// nothing of why, as it is anyone's to read; the server's log does
+// (failures.go). But for a disk with no room, which trying again doesn't
+// mend: that is said as it is of an upload; and for a change the drive's file
+// wasn't free for, nothing of whose request was done: that may be asked again
+// (nothingdone).
+func writeBackendError(response http.ResponseWriter, err error) {
+	noteFailure(err)
+	if keptroom.Full(err) {
+		serverFull().answer(response, http.StatusForbidden)
+		return
+	}
+	writeError(response, nothingdone.Status(response.Header(), err), "backendError", "Backend Error")
 }

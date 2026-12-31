@@ -20,6 +20,7 @@
 // (`approval`), with the answer it was pressed for asked first (`ask`), again at each press of the page's band while
 // they show; which of them is open is told to it, the band saying less over one that is.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Boxes, useBoxFaultWords } from "@leafen/shared-web/boxFault";
 import { holdOpenOnServer } from "@leafen/shared-web/openOnServer";
 import { api, type DriveFile } from "../api";
 import { Dashboard } from "../dashboard/Dashboard";
@@ -91,7 +92,8 @@ export function Framed({ id }: { id: string }) {
   const toast = toasts.at(-1);
   const undoable = Boolean(toast?.actions?.some((action) => action.label === t("toast.undo")));
   const latest = useRef<{ notice?: string; undo: boolean; place?: string }>({ undo: false });
-  latest.current = { notice: toast?.text, undo: undoable, place: toast?.actions?.find((action) => action.at)?.at };
+  const fault = useBoxFaultWords();
+  latest.current = { notice: fault ?? toast?.text, undo: undoable, place: toast?.actions?.find((action) => action.at)?.at };
   useEffect(() => {
     if (!asked) return;
     let live = true;
@@ -212,13 +214,13 @@ export function Framed({ id }: { id: string }) {
   const file = focused?.id === pane.file.id ? focused : pane.file;
   return (
     <div className="framed-pane" style={standing}>
-      {pane.kind === "labels" ? (
+      <Boxes>{pane.kind === "labels" ? (
         <LabelPanel file={file} onClose={close} />
       ) : pane.kind === "restrictions" ? (
         <RestrictionsPane file={file} onClose={close} />
       ) : (
         <Details title={t("details.tabApprovals")} only="approvals" approval={at.approval} ask={at.ask} onApproval={approvalOpen} onClose={close} />
-      )}
+      )}</Boxes>
     </div>
   );
 }

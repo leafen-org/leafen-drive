@@ -138,14 +138,8 @@ func (api *API) hereBy(ctx context.Context, person member, address string) (*imp
 		}
 		match = found[id]
 	} else {
-		found, err := sight.Find(ctx, address, 8)
-		if err != nil {
+		if match, _, err = sight.Addressed(ctx, address); err != nil {
 			return nil, err
-		}
-		for _, each := range found {
-			if strings.EqualFold(each.Email, address) {
-				match = each
-			}
 		}
 	}
 	if match.ID == "" {

@@ -59,6 +59,9 @@ export function hold(files: DriveFile[], cut: boolean, words: Words): void {
   });
 }
 
+/** Whether items copied or cut are held here, to paste where the browser brings no paste. */
+export const holds = () => held !== null;
+
 /**
  * The items a paste brings: those the clipboard names, or its plain text was
  * copied with where the browser pastes that alone, as Chrome does for ⇧⌘V;
@@ -68,9 +71,8 @@ export function hold(files: DriveFile[], cut: boolean, words: Words): void {
  * held are on their way to the clipboard, which has what was copied before.
  */
 export async function pastedItems(paste: Words | null): Promise<Held | null> {
-  if (paste === null) return held;
-  if (held?.going) {
-    if (held.cut) spent = JSON.stringify({ ids: held.files.map((file) => file.id), cut: true });
+  if (paste === null || held?.going) {
+    if (held?.cut) spent = JSON.stringify({ ids: held.files.map((file) => file.id), cut: true });
     return held;
   }
   const named = paste.html ? noteIn(paste.html) : copiedAs(paste.text);

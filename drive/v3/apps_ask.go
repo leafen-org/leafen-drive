@@ -2,6 +2,7 @@ package v3
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 
@@ -20,6 +21,30 @@ import (
 // a language of theirs, or is account.ErrAppUnasked where there is nothing
 // to ask. It changes nothing.
 func (api *API) AppQuestion(request *http.Request, language string) (account.AppQuestion, error) {
+	question, err := api.asked(request, language)
+	if refusal(err) != nil {
+		// The handler refuses it in its own words.
+		return account.AppQuestion{}, account.ErrAppUnasked
+	}
+	return question, err
+}
+
+// refusal is what a question found the drive refuses its request with, nil
+// where it is no refusal of the request itself.
+func refusal(err error) error {
+	switch refused := new(apiError); {
+	case errors.As(err, &refused):
+		return refused
+	case errors.Is(err, errNotFound):
+		return &apiError{status: http.StatusNotFound, reason: "notFound", message: "There is no such thing here."}
+	case errors.Is(err, errInsufficient):
+		return forbidden("insufficientPermissions", "You may not change this.")
+	}
+	return nil
+}
+
+// asked is AppQuestion with what the drive refuses the request with, if it does.
+func (api *API) asked(request *http.Request, language string) (account.AppQuestion, error) {
 	identity, ok := account.FromRequest(request)
 	if !ok {
 		return account.AppQuestion{}, account.ErrAppUnasked
@@ -30,16 +55,12 @@ func (api *API) AppQuestion(request *http.Request, language string) (account.App
 	}
 	asking := &asking{api: api, person: person, language: delivery.WrittenLanguage(language)}
 	askRoutes.ServeHTTP(asking, request)
-	if refused := new(apiError); errors.As(asking.err, &refused) || errors.Is(asking.err, errNotFound) || errors.Is(asking.err, errInsufficient) {
-		// The handler refuses it in its own words.
-		return account.AppQuestion{}, account.ErrAppUnasked
-	}
 	if !asking.question.Always {
 		// What is asked each time is never a kind said yes to for an hour.
 		asking.question.Kind = agentRuleOf(request).kind
 	}
 	if asking.does.In(asking.language) != "" {
-		asking.question.Say(asking.language, asking.does, asking.details, nil)
+		asking.question.Say(asking.language, asking.does, asking.details, asking.effects)
 	}
 	return asking.question, asking.err
 }
@@ -54,6 +75,8 @@ type asking struct {
 	// does is what the question says first, and details its lines.
 	does    meant.Line
 	details []meant.Line
+	// effects say what a yes lets happen, where the lines above don't.
+	effects []meant.Line
 	err     error
 }
 
@@ -73,7 +96,7 @@ var askRoutes = func() *http.ServeMux {
 		"POST " + Root + "files/{fileId}/permissions":                           (*asking).shares,
 		"PATCH " + Root + "files/{fileId}/permissions/{permissionId}":           (*asking).changesShare,
 		"DELETE " + Root + "files/{fileId}/permissions/{permissionId}":          (*asking).endsShare,
-		"POST " + Root + "files/{fileId}/permissions/{permissionId}/invitation": onFile(meant.DriveInvites),
+		"POST " + Root + "files/{fileId}/permissions/{permissionId}/invitation": (*asking).makesInvitation,
 		"POST " + Root + "files/{fileId}/accessproposals":                       plainly(meant.DriveAsksAccess, meant.DriveAsksAccessMore),
 		"POST " + Root + "files/{fileId}/accessproposals/{proposalId}":          (*asking).answersAccess,
 		"POST " + Root + "files/{fileId}/approvals/{approvalId}":                (*asking).answersApproval,
@@ -121,6 +144,11 @@ func (asking *asking) file(request *http.Request) (*file, string, error) {
 
 // tried runs a change and undoes it.
 func (asking *asking) tried(ctx context.Context, change func(q querier) error) error {
+	return asking.triedIn(ctx, func(tx *sql.Tx) error { return change(tx) })
+}
+
+// triedIn is tried of a change made of several writes in a transaction.
+func (asking *asking) triedIn(ctx context.Context, change func(tx *sql.Tx) error) error {
 	tx, err := asking.api.store.DB().BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -164,9 +192,9 @@ func (asking *asking) who(ctx context.Context, perm permission) (meant.Value, bo
 	name := meant.Name(perm.name)
 	switch {
 	case perm.name == "":
-		name = meant.Name(perm.email)
+		name = meant.Whole(perm.email)
 	case perm.email != "":
-		name = meant.Noted(name, meant.Name(perm.email))
+		name = meant.Noted(name, meant.Whole(perm.email))
 	}
 	outside, err := asking.api.isOutside(ctx, perm.userID)
 	return name, outside || perm.userID == "", err
@@ -210,4 +238,21 @@ func plainly(does meant.Line, more ...meant.Line) func(*asking, *http.Request) e
 		asking.details = append(asking.details, more...)
 		return nil
 	}
+}
+
+// drive is the shared drive a request is about, where the person is in it.
+func (asking *asking) drive(request *http.Request) (*driveRow, error) {
+	row, err := asking.api.loadDrive(request.Context(), asking.api.store.DB(), asking.person, drivePathID(request))
+	if err != nil || row.role == "" {
+		return nil, refusedAs(errNotFound)
+	}
+	return row, nil
+}
+
+// refusedAs is what the person doesn't find, as a refusal the handler says.
+func refusedAs(err error) error {
+	if errors.Is(err, errNotFound) {
+		return &apiError{status: http.StatusNotFound, reason: "notFound", message: "Not found."}
+	}
+	return err
 }

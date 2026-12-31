@@ -2,6 +2,7 @@
 // with a click, ⌘/Ctrl and Shift, opening with a double click, and, where there
 // is room, each row's buttons when pointed at.
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { Apart } from "@leafen/shared-web/boxFault";
 import { startOf } from "@leafen/shared-web/readingSides";
 import type { DriveFile, DriveUser, SharedDrive } from "../api";
 import { t } from "../i18n";
@@ -249,8 +250,8 @@ export function FileTable(props: TableProps) {
   // The card shows the item as the list has it now, so its star follows a click on it.
   const carded = card && (files.find((file) => file.id === card.file.id) ?? card.file);
   const hoverCard = card && carded && (
-    <HoverCard file={carded} at={card} keyed={card.keyed} pictured={layout !== "grid"} onStar={() => props.onAction("star", carded)} onClose={closeKeyed}
-      onEnter={() => window.clearTimeout(timer.current)} onLeave={() => card.keyed || setCard(null)} />
+    <Apart onClose={() => setCard(null)}><HoverCard file={carded} at={card} keyed={card.keyed} pictured={layout !== "grid"} onStar={() => props.onAction("star", carded)} onClose={closeKeyed}
+      onEnter={() => window.clearTimeout(timer.current)} onLeave={() => card.keyed || setCard(null)} /></Apart>
   );
   if (layout === "grid") {
     // Folders are short tiles in rows of their own while they come before

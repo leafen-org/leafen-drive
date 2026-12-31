@@ -2,6 +2,7 @@
 // shared with all at once, beside the whole organization, which is the one
 // there always is; and one audience's page, with its members.
 import { useEffect, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { Dialog } from "../dialogs/Dialog";
 import { formatNumber, t } from "../i18n";
 import { Icon } from "../icons";
@@ -45,7 +46,7 @@ export function Audiences({ data, reload, notify, open }: ScreenProps) {
           </div>
         </section>
       </div>
-      {making && <AudienceDialog close={() => setMaking(false)} notify={notify} done={(audience) => (reload("audiences"), open(`targetaudiences/${encodeURIComponent(audience.id)}`))} />}
+      <Boxes>{making && <AudienceDialog close={() => setMaking(false)} notify={notify} done={(audience) => (reload("audiences"), open(`targetaudiences/${encodeURIComponent(audience.id)}`))} />}</Boxes>
     </>
   );
 }
@@ -114,8 +115,8 @@ export function AudienceDetail({ data, reload, notify, open, id }: ScreenProps &
           </div>
         </section>
       </div>
-      {doing === "edit" && <AudienceDialog audience={audience} close={() => setDoing(null)} notify={notify} done={keep} />}
-      {doing === "add" && <MembersDialog data={data} audience={audience} close={() => setDoing(null)} add={(members) => put([...audience.members, ...members])} notify={notify} />}
+      <Boxes>{doing === "edit" && <AudienceDialog audience={audience} close={() => setDoing(null)} notify={notify} done={keep} />}</Boxes>
+      <Boxes>{doing === "add" && <MembersDialog data={data} audience={audience} close={() => setDoing(null)} add={(members) => put([...audience.members, ...members])} notify={notify} />}</Boxes>
       {doing === "delete" && (
         <Dialog title={t("admin.audiences.remove")} onClose={() => setDoing(null)} actions={
           <>

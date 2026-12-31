@@ -2,7 +2,6 @@ package v3
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -38,10 +37,11 @@ func (asking *asking) opens(request *http.Request) error {
 		if len(opened) == 0 {
 			return account.ErrAppUnasked
 		}
-		asking.title(meant.DriveOpens, item.Name)
+		names := opensAs(widest(opened))
+		asking.title(names.opens, item.Name)
 		if to := values.Get("addParents"); to != "" {
 			if folder, _, err := asking.api.find(ctx, q, asking.person, to, "reader"); err == nil {
-				asking.title(meant.DriveMovesOpen, item.Name)
+				asking.title(names.moves, item.Name)
 				asking.more(meant.DriveMovesTo(meant.Name(folder.Name)))
 			}
 		}
@@ -86,10 +86,11 @@ func (asking *asking) publishes(request *http.Request) error {
 		if now == nil || !now.live || was != nil && was.live && (was.outside || !now.outside) && was.holdsSheets(now) {
 			return account.ErrAppUnasked
 		}
-		asking.title(meant.DrivePublishes, item.Name)
 		if now.outside {
+			asking.title(meant.DrivePublishes, item.Name)
 			asking.more(meant.DrivePublishedOutside)
 		} else {
+			asking.title(meant.DrivePublishesInside, item.Name)
 			asking.more(meant.DrivePublishedInside)
 		}
 		return nil
@@ -127,16 +128,6 @@ func (asking *asking) emptiesTrash(request *http.Request) error {
 	return nil
 }
 
-func (asking *asking) deletesVersion(request *http.Request) error {
-	item, _, err := asking.file(request)
-	if err != nil {
-		return err
-	}
-	asking.title(meant.DriveDeletesVersion, item.Name)
-	asking.question.Final = true
-	return nil
-}
-
 func (asking *asking) shares(request *http.Request) error {
 	ctx, values := request.Context(), request.URL.Query()
 	wanted, err := body[permissionInput](request)
@@ -159,7 +150,7 @@ func (asking *asking) shares(request *http.Request) error {
 		if wanted.Role == "owner" {
 			asking.title(meant.DriveGivesAway, item.Name)
 		} else {
-			asking.title(meant.DriveShares, item.Name)
+			asking.title(opensAs(perm.kind).shares, item.Name)
 		}
 		asking.more(meant.Is(name, askRole(perm.role, item)))
 		if outside {
@@ -211,8 +202,11 @@ func (asking *asking) changesShare(request *http.Request) error {
 			return err
 		}
 		does := meant.DriveChangesShare
-		if after.role == "owner" {
+		switch wide := before.kind == "anyone" || before.kind == "domain"; {
+		case after.role == "owner":
 			does = meant.DriveGivesAway
+		case wide && roleRank[after.role] > roleRank[before.role]:
+			does = opensAs(before.kind).shares
 		}
 		asking.title(does, item.Name)
 		asking.more(meant.Turns(name, askRole(before.role, item), askRole(after.role, item)))
@@ -300,7 +294,7 @@ func (asking *asking) answersAccess(request *http.Request) error {
 		}
 		if wanted.Action != "ACCEPT" {
 			asking.title(meant.DriveRefusesAccess, item.Name)
-			asking.more(meant.Only(meant.Name(who)))
+			asking.more(meant.Only(meant.Whole(who)))
 			return nil
 		}
 		role := asked.role
@@ -308,26 +302,9 @@ func (asking *asking) answersAccess(request *http.Request) error {
 			role = wanted.Role[0]
 		}
 		asking.title(meant.DriveShares, item.Name)
-		asking.more(meant.Is(meant.Name(who), askRole(role, item)))
+		asking.more(meant.Is(meant.Whole(who), askRole(role, item)))
 		return nil
 	})
-}
-
-var askApprovals = map[string]meant.Line{"approve": meant.DriveApprovalApprove, "decline": meant.DriveApprovalDecline, "cancel": meant.DriveApprovalCancel,
-	"comment": meant.DriveApprovalComment, "reassign": meant.DriveApprovalReassign}
-
-func (asking *asking) answersApproval(request *http.Request) error {
-	item, _, err := asking.file(request)
-	if err != nil {
-		return err
-	}
-	_, method, _ := strings.Cut(request.PathValue("approvalId"), ":")
-	does, known := askApprovals[method]
-	if !known {
-		does = meant.DriveApprovalAnswer
-	}
-	asking.title(does, item.Name)
-	return nil
 }
 
 func (asking *asking) writes(request *http.Request) error {
@@ -351,7 +328,7 @@ func (asking *asking) writes(request *http.Request) error {
 	}
 	asking.title(meant.DriveWrites, item.Name)
 	for _, to := range wanted.To {
-		name, to := meant.Name(to), strings.TrimSpace(to)
+		name, to := meant.Whole(to), strings.TrimSpace(to)
 		if !strings.Contains(to, "@") && !slices.Contains(missed, to) {
 			if name, _, err = asking.who(ctx, permission{kind: "user", userID: to}); err != nil {
 				return err
@@ -396,7 +373,7 @@ func (asking *asking) asksToSign(request *http.Request) error {
 	}
 	asking.title(meant.DriveAsksToSign, item.Name)
 	for _, to := range wanted.Emails {
-		name := meant.Name(to)
+		name := meant.Whole(to)
 		if !strings.Contains(to, "@") {
 			if name, _, err = asking.who(request.Context(), permission{kind: "user", userID: to}); err != nil {
 				return err
@@ -480,15 +457,6 @@ func (asking *asking) deletesDrive(request *http.Request) error {
 	return nil
 }
 
-// drive is the shared drive a request is about, where the person is in it.
-func (asking *asking) drive(request *http.Request) (*driveRow, error) {
-	row, err := asking.api.loadDrive(request.Context(), asking.api.store.DB(), asking.person, drivePathID(request))
-	if err != nil || row.role == "" {
-		return nil, refusedAs(errNotFound)
-	}
-	return row, nil
-}
-
 func (asking *asking) rewinds(request *http.Request) error {
 	wanted, err := body[struct {
 		Time string `json:"time"`
@@ -508,12 +476,4 @@ func (asking *asking) rewinds(request *http.Request) error {
 	}
 	asking.more(meant.DriveRewindsOthers)
 	return nil
-}
-
-// refusedAs is what the person doesn't find, as a refusal the handler says.
-func refusedAs(err error) error {
-	if errors.Is(err, errNotFound) {
-		return &apiError{status: http.StatusNotFound, reason: "notFound", message: "Not found."}
-	}
-	return err
 }

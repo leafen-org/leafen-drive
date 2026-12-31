@@ -139,15 +139,13 @@ export function useActions() {
 
       /** Takes items others shared out of the person's views: they stay shared, and come back when opened. */
       async removeFromView(files: DriveFile[]) {
-        announce(t("announce.deleting", { what: kindWord(files), count: files.length }), true);
+        announce(t("announce.working"), true);
         const back = backAsTheyAre(files);
         const { done, failed } = await eachShown(files, (file) => ({ id: file.id, removedByMe: true }), (file) => api.update(file.id, { removedByMe: true }),
           { answered: asIs, refused: refresh });
         if (!done.length) return fail(failed[0].error);
-        // Told as what they are: a folder, a file, or how many.
-        const gone = done.map(({ item }) => item);
-        const said = gone.length > 1 ? t("keep.takenOutCount", { count: gone.length }) : t(gone[0].mimeType === FOLDER ? "keep.takenOutFolder" : "toast.removed");
-        notify(told(said, failed), [
+        // Off the person's lists, and not deleted: it is someone else's, who has it as before.
+        notify(told(done.length > 1 ? t("toast.offListCount", { count: done.length }) : t("toast.offList"), failed), [
           {
             label: t("toast.undo"),
             run: () => undoing(done.map(({ item }) => item), (item) => item, (item) => api.update(item.id, { removedByMe: false }), back),

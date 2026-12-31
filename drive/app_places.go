@@ -65,6 +65,15 @@ func (service *Service) AppUses(ctx context.Context) (map[string]v3.PlaceUse, er
 	return service.api.PlaceUses(ctx)
 }
 
+// Erasable is how much of the disk erasing what was deleted for good now gives
+// back (v3's ErasableBytes), for the notice of one almost full.
+func (service *Service) Erasable(ctx context.Context) (int64, error) {
+	if _, err := service.opened(); err != nil {
+		return 0, err
+	}
+	return service.api.ErasableBytes(ctx)
+}
+
 // AppGuestBytes is what the files people with no account sent an app take, its
 // trash counted.
 func (service *Service) AppGuestBytes(ctx context.Context, appID string) (int64, error) {

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fieldEnter, imeComposing } from "@leafen/shared-web/fieldKeyBoundary";
+import { nameHolds, partsSoNamedFirst } from "@leafen/shared-web/soNamed";
 import { t, type MessageKey } from "../i18n";
 import { Icon } from "../icons";
 import { usedLately, type Label } from "./labelsApi";
@@ -29,10 +30,9 @@ export function LabelPicker({ labels, title = "labels.canApply", onPick, onLeave
   const place = usePlaceUnder(() => box.current, open && field);
   const asked = text.trim().toLowerCase();
   const lately = usedLately(labels);
-  const groups = [
-    { title: "labels.suggested" as MessageKey, labels: lately },
-    { title, labels: labels.filter((label) => !lately.includes(label)) },
-  ].map((group) => ({ ...group, labels: group.labels.filter((label) => label.properties.title.toLowerCase().includes(asked)) })).filter((group) => group.labels.length);
+  const named = (some: Label[]) => some.filter((label) => nameHolds(label.properties.title, text));
+  const groups = partsSoNamedFirst<MessageKey, Label>([["labels.suggested", named(lately)], [title, named(labels.filter((label) => !lately.includes(label)))]], text, (label) => label.properties.title)
+    .map(([title, labels]) => ({ title, labels }));
   const found = groups.flatMap((group) => group.labels);
   useLayoutEffect(() => void (start && input.current?.focus()), [start]);
   useEffect(() => setAt(asked ? 0 : -1), [asked]);

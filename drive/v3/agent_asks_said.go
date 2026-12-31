@@ -2,6 +2,8 @@ package v3
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -46,6 +48,7 @@ var organizationAsks = func() map[string]organizationAsk {
 		editor, units                           = `outside_editors`, directory + "customer/{customer}/orgunits/{path...}"
 		rules, detectors, retention, trustRules = ProtectionRoot + "rules", ProtectionRoot + "detectors", RetentionRoot + "rules", TrustRoot + "rules"
 	)
+	const reportedName = `SELECT title FROM spam_reports WHERE id = ?`
 	const templateName = `SELECT f.name FROM default_templates t JOIN files f ON f.id = t.file_id WHERE t.id = ?`
 	byName := func(table string) string { return `SELECT name FROM ` + table + ` WHERE id = ?` }
 	return map[string]organizationAsk{
@@ -67,7 +70,7 @@ var organizationAsks = func() map[string]organizationAsk {
 		"POST " + Root + "defaultTemplates/{id}/sync":                   {word: "org.syncsTemplate", named: templateName},
 		"DELETE " + LabelsRoot + "labels/{id}":                          {word: "org.deletesLabel", named: labelTitle, final: true},
 		"POST " + LabelsRoot + "labels/{id}/permissions":                {word: "org.labelUsers", named: labelTitle},
-		"DELETE " + LabelsRoot + "labels/{id}/permissions/{permission}": {word: "org.labelUsers", named: labelTitle},
+		"DELETE " + LabelsRoot + "labels/{id}/permissions/{permission}": {word: "org.endsLabelUse"},
 		"POST " + rules:                                         {word: "org.savesRule"},
 		"PUT " + rules + "/{id}":                                {word: "org.savesRule", named: byName(rule)},
 		"DELETE " + rules + "/{id}":                             {word: "org.deletesRule", named: byName(rule), final: true},
@@ -80,7 +83,7 @@ var organizationAsks = func() map[string]organizationAsk {
 		"DELETE " + trustRules + "/{id}":                        {word: "org.deletesTrust", named: byName(trust), final: true},
 		"POST " + retention:                                     {word: "org.savesRetention"},
 		"PUT " + retention + "/{id}":                            {word: "org.savesRetention"},
-		"PATCH " + RetentionRoot + "settings":                   {word: "org.savesRetention"},
+		"PATCH " + RetentionRoot + "settings":                   {word: "org.setsRetention"},
 		"DELETE " + retention + "/{id}":                         {word: "org.deletesRetention", final: true},
 		"POST " + VaultRoot + "matters/{id}":                    {word: "org.turnsMatter", named: byName(matter)},
 		"DELETE " + VaultRoot + "matters/{id}":                  {word: "org.deletesMatter", named: byName(matter)},
@@ -89,8 +92,11 @@ var organizationAsks = func() map[string]organizationAsk {
 		"DELETE " + VaultRoot + "matters/{matter}/holds/{id}":   {word: "org.deletesHold", named: byName(hold), final: true},
 		"POST " + VaultRoot + "matters/{id}/exports":            {word: "org.exports", named: byName(matter)},
 		"DELETE " + VaultRoot + "matters/{matter}/exports/{id}": {word: "org.deletesExport", named: byName(`vault_exports`), final: true},
+		"POST " + VaultRoot + "matters/{id}/files/{file}/link":  {word: "org.downloadsFound"},
+		"DELETE " + leafen + "reports/{id}":                     {word: "org.deletesReport", named: reportedName},
+		storageEraseHTTPMethod + " " + storageErasePath:         {word: "org.erasesDeleted", final: true},
 		"POST " + ImportPath + "imports/{id}/shares":            {word: "sharesImport"},
-		"POST " + MigrationsPath + "/{id}/shares":               {word: "sharesMigration", named: byName(`data_migrations`)},
+		"POST " + MigrationsPath + "/{id}/shares":               {word: "sharesMigration"},
 	}
 }()
 
@@ -127,9 +133,28 @@ func (ask organizationAsk) of(asking *asking, request *http.Request) error {
 		if err != nil {
 			return err
 		}
-		if id = one.folderName.String; one.state != "done" {
+		if one.state != "done" {
 			return account.ErrAppUnasked
 		}
+		wanted, err := body[importSharesWantedWire](request)
+		if err != nil {
+			return unjudged(err)
+		}
+		asking.title(asking.organization(ask.word), one.folderName.String)
+		return asking.opensAgain(ctx, wanted.People, migrationSettings{}, wanted)
+	case "sharesMigration":
+		one, err := scanMigration(asking.api.store.DB().QueryRowContext(ctx, migrationSelect+` WHERE id = ?`, id))
+		if errors.Is(err, sql.ErrNoRows) {
+			return errNotFound
+		} else if err != nil {
+			return err
+		}
+		wanted, err := body[importSharesWantedWire](request)
+		if err != nil {
+			return unjudged(err)
+		}
+		asking.title(asking.organization(ask.word), one.name)
+		return asking.opensAgain(ctx, one.people, one.settings, wanted)
 	case "org.transfers":
 		old, _ := sent.value("oldOwnerUserId").(string)
 		next, _ := sent.value("newOwnerUserId").(string)
@@ -138,15 +163,18 @@ func (ask organizationAsk) of(asking *asking, request *http.Request) error {
 			return err
 		}
 		asking.title(asking.organization(ask.word), "")
-		asking.more(meant.Plain(meant.OneLine(asking.api.addressOf(ctx, old), 120) + " → " + meant.OneLine(receiver.Email, 120)))
+		asking.more(meant.Plain(asking.api.addressOf(ctx, old) + " → " + receiver.Email))
 		return nil
-	case "org.deletesRetention", "org.savesRetention":
-		scope, unit := "", ""
-		if err := asking.api.store.DB().QueryRowContext(ctx, `SELECT scope, unit_id FROM vault_rules WHERE id = ?`, id).Scan(&scope, &unit); err == nil {
-			if id = scope; unit != "" {
-				id = asking.api.unitPath(ctx, unit)
-			}
-		}
+	case "org.endsLabelUse":
+		return asking.endsLabelUse(ctx, id, request.PathValue("permission"))
+	case "org.downloadsFound":
+		return asking.downloadsFound(ctx, id, request.PathValue("file"))
+	case "org.deletesRetention":
+		return asking.deletesRetention(ctx, id)
+	case "org.savesRetention":
+		return asking.savesRetention(ctx, sent, id)
+	case "org.setsRetention":
+		return asking.setsRetention(ctx, sent)
 	case "org.movesDrive":
 		_, drive, _ := strings.Cut(strings.TrimSuffix(id, ":move"), ";")
 		to, _ := sent.value("destinationOrgUnit").(string)
@@ -157,6 +185,14 @@ func (ask organizationAsk) of(asking *asking, request *http.Request) error {
 		asking.title(asking.organization(ask.word), asking.api.driveName(ctx, drive))
 		asking.more(meant.Only(meant.Name(asking.api.unitPath(ctx, unit))))
 		return nil
+	case "org.sets":
+		// One there are no words of is said as it is sent, below.
+		if said, err := asking.setsPolicy(ctx, sent); said || err != nil {
+			return err
+		}
+	case "org.erasesDeleted":
+		asking.question.Final, asking.question.Always = true, true
+		return asking.erasesDeleted(ctx, sent)
 	case "org.turnsMatter":
 		before, action, _ := strings.Cut(id, ":")
 		id = before
@@ -164,16 +200,28 @@ func (ask organizationAsk) of(asking *asking, request *http.Request) error {
 	}
 	if ask.named != "" && id != "" {
 		name := ""
-		if err := asking.api.store.DB().QueryRowContext(ctx, ask.named, id).Scan(&name); err == nil && name != "" {
+		err := asking.api.store.DB().QueryRowContext(ctx, ask.named, id).Scan(&name)
+		if ask.final && errors.Is(err, sql.ErrNoRows) {
+			return errNotFound // what can't be undone doesn't go on unasked either (ConsoleLets)
+		} else if err == nil && name != "" {
 			id = name
 		}
 	} else if id != "" {
-		id = asking.api.organizationNamed(ctx, asking.person.UserID, ask.word, id)
+		id = asking.api.organizationNamed(ctx, asking.person.UserID, ask.word, id, asking.language)
 	}
 	asking.title(asking.organization(ask.word), id)
 	final := ask.final || ask.finalWhen != nil && ask.finalWhen(sent)
 	asking.question.Final, asking.question.Always = final, final
-	for _, line := range sentLines(sent, func(at, value string) string { return asking.api.sentNamed(ctx, at, value) }) {
+	if ask.word == "org.setsDomains" {
+		return asking.setsDomains(ctx, sent)
+	}
+	called := func(at string) string { return sentCalled(ask.word, at, asking.language) }
+	for _, line := range sentLines(sent, called, func(at, value string) string {
+		if words, known := sentWords[ask.word][at].of[value]; known {
+			return words.in(asking.language)
+		}
+		return asking.api.sentNamed(ctx, at, value, asking.language)
+	}, asking.language) {
 		asking.more(meant.Plain(line))
 	}
 	return nil
@@ -182,9 +230,9 @@ func (ask organizationAsk) of(asking *asking, request *http.Request) error {
 // sentMost is how many lines of what a request sends a question says.
 const sentMost = 20
 
-// sentLines are what a request sends, a line for each value, named by where
-// it is: what has no words of its own is said as it is sent (said).
-func sentLines(sent sentBody, said func(at, value string) string) []string {
+// sentLines are what a request sends, a line for each value, called by where
+// it is (called): what has no words of its own is said as it is sent (said).
+func sentLines(sent sentBody, called func(at string) string, said func(at, value string) string, language string) []string {
 	var lines []string
 	var walk func(at string, value any)
 	walk = func(at string, value any) {
@@ -202,12 +250,12 @@ func sentLines(sent sentBody, said func(at, value string) string) []string {
 					}
 					return
 				}
-				simple = append(simple, said(at, fmt.Sprint(each)))
+				simple = append(simple, meant.OneLine(said(at, fmt.Sprint(each)), 120))
 			}
-			lines = append(lines, at+": "+meant.OneLine(strings.Join(simple, ", "), 120))
+			lines = append(lines, meant.Rows(called(at), simple, language)...)
 		case nil:
 		default:
-			lines = append(lines, at+": "+meant.OneLine(said(at, fmt.Sprint(value)), 120))
+			lines = append(lines, called(at)+": "+meant.OneLine(said(at, fmt.Sprint(value)), 120))
 		}
 	}
 	walk("", map[string]any(sent))

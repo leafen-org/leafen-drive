@@ -203,31 +203,39 @@ func (api *API) invitationMail(ctx context.Context, due delivery.Queued) (delive
 	}}, nil
 }
 
+// waitingShare is a share of an item that waits for its address, for whoever
+// may give one: the address, its role and its invitation, if it was given one.
+func (api *API) waitingShare(ctx context.Context, person member, fileID, id string) (item *file, address, role string, invitation sql.NullString, err error) {
+	db := api.store.DB()
+	item, may, err := api.find(ctx, db, person, fileID, "reader")
+	if err == nil && !mayGrant(item, may) {
+		err = errInsufficient
+	}
+	if err != nil {
+		return nil, "", "", invitation, err
+	}
+	err = db.QueryRowContext(ctx, `SELECT email_address, role, invitation FROM permissions WHERE id = ? AND (file_id = ? OR drive_id = ?) AND user_id IS NULL AND email_address IS NOT NULL`,
+		id, item.ID, item.ID).Scan(&address, &role, &invitation)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = &apiError{status: http.StatusNotFound, reason: "notFound", message: "Permission not found: " + id + "."}
+	}
+	return item, address, role, invitation, err
+}
+
 // shareInvitation answers the link of a waiting share's invitation, for
 // whoever could have made that share (mayGrant) to hand on where the server
 // sends no mail: one copied so proves nothing of the address.
 func (api *API) shareInvitation(response http.ResponseWriter, request *http.Request, person member) {
-	id := request.PathValue("fileId")
-	ctx := request.Context()
-	db := api.store.DB()
-	item, role, err := api.find(ctx, db, person, id, "reader")
-	if err == nil && !mayGrant(item, role) {
-		err = errInsufficient
-	}
-	if !api.answerFind(response, id, err) {
+	ctx, id, share := request.Context(), request.PathValue("fileId"), request.PathValue("permissionId")
+	_, _, _, invitation, err := api.waitingShare(ctx, person, id, share)
+	if err != nil {
+		api.answerVersion(response, id, err)
 		return
 	}
-	var invitation sql.NullString
-	err = db.QueryRowContext(ctx, `SELECT invitation FROM permissions WHERE id = ? AND (file_id = ? OR drive_id = ?) AND user_id IS NULL AND email_address IS NOT NULL`,
-		request.PathValue("permissionId"), item.ID, item.ID).Scan(&invitation)
-	if errors.Is(err, sql.ErrNoRows) {
-		writeError(response, http.StatusNotFound, "notFound", "Permission not found: "+request.PathValue("permissionId")+".")
-		return
-	}
-	if err == nil && !invitation.Valid {
+	if !invitation.Valid {
 		// Shared with no notice, it was given no invitation until now.
 		invitation = sql.NullString{String: NewID(), Valid: true}
-		_, err = db.ExecContext(ctx, `UPDATE permissions SET invitation = ?, invited_by = ? WHERE id = ?`, invitation.String, person.UserID, request.PathValue("permissionId"))
+		_, err = api.store.DB().ExecContext(ctx, `UPDATE permissions SET invitation = ?, invited_by = ? WHERE id = ?`, invitation.String, person.UserID, share)
 	}
 	var link string
 	if err == nil {

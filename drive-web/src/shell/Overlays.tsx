@@ -1,5 +1,6 @@
 // The notices over the page's foot, with their actions.
 import { useRef } from "react";
+import { BoxFaultSaid } from "@leafen/shared-web/boxFault";
 import { t } from "../i18n";
 import { Icon } from "../icons";
 import { useDrive } from "../state";
@@ -33,6 +34,7 @@ export function Toasts() {
           </button>
         </div>
       ))}
+      <BoxFaultSaid part="Drive" className="toast" />
     </div>
   );
 }

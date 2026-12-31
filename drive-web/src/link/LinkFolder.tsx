@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { PageMenu, type MenuItem } from "../Menu";
 import { sortsInOrder } from "../menuOrder";
+import { Boxes, BoxFaultSaid } from "@leafen/shared-web/boxFault";
 import { useLatePicture } from "@leafen/shared-web/latePicture";
 import { serviceIconSrcSet, serviceIconUrl } from "@leafen/shared-web/serviceIcons";
 import { endOf } from "@leafen/shared-web/readingSides";
@@ -15,6 +16,7 @@ import { gridOf, useFit, type Column } from "../files/columns";
 import { readWithLink } from "../files/editors";
 import { ListEnd, usePages } from "../files/pages";
 import { useAskedFirst } from "../files/risky";
+import { useSelectBand } from "../files/selectBand";
 import { ColumnWords, SortArrow } from "../files/SortArrow";
 import { pictureAgain, pictureAt, SmallPicture } from "../files/Thumbnail";
 import { formatSize, formatWhen, kindName, shownKind } from "../format";
@@ -26,7 +28,7 @@ import { saidOf } from "../refusals";
 import { go } from "../router";
 import { useTabTitle } from "../shell/tabTitle";
 import { itemOfRow, useFingers } from "../shell/fingers";
-import { offItems, ViewList, ViewTop } from "../shell/View";
+import { ViewList, ViewTop } from "../shell/View";
 import { LinkFile } from "./LinkFile";
 import { SignInButton } from "./LinkPage";
 import { aboveLinked, listLinked, readLinked, saveLinked, wentInto, type LinkedSort } from "./linkApi";
@@ -88,7 +90,7 @@ export function LinkFolder({ folder }: { folder: DriveFile }) {
 
   const look = async (file: DriveFile, step = false) => {
     const id = behind(file);
-    const found = file.mimeType === SHORTCUT ? await readLinked(id).catch(() => null) : file;
+    const found = file.mimeType === SHORTCUT ? await readLinked(id).catch(fail) : file;
     if (!found) return;
     readWithLink(found.id);
     putOver(found.id);
@@ -100,7 +102,7 @@ export function LinkFolder({ folder }: { folder: DriveFile }) {
   useEffect(() => followOver((id) => {
     if (id === null || last.current?.id === id) return show(id === null ? null : last.current);
     readWithLink(id);
-    void readLinked(id).then(show, () => leaveOver());
+    void readLinked(id).then(show, (error) => (leaveOver(), fail(error)));
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const open = (file: DriveFile) => {
     if (!opensFolder(file)) return void look(file);
@@ -130,6 +132,7 @@ export function LinkFolder({ folder }: { folder: DriveFile }) {
   };
   // A finger opens what it taps; once it holds one, its taps pick, and a picked line's download takes them all.
   const area = useRef<HTMLDivElement>(null);
+  const band = useSelectBand(picked, setPicked, () => setPicked(new Set()));
   const turn = (file: DriveFile) => setPicked((now) => new Set(now.has(file.id) ? [...now].filter((id) => id !== file.id) : [...now, file.id]));
   useFingers<DriveFile>(area, {
     at: (part) => itemOfRow(files, part),
@@ -158,7 +161,7 @@ export function LinkFolder({ folder }: { folder: DriveFile }) {
           <SignInButton />
         </header>
         <main className="main">
-          <div className="file-view" ref={area} onClick={(event) => offItems(event) && setPicked(new Set())}>
+          <div className="file-view" ref={area} {...band.hears}>
             <ViewTop>
               <div className="view-head">
                 <h1 className="view-title">
@@ -206,11 +209,14 @@ export function LinkFolder({ folder }: { folder: DriveFile }) {
                     sorting={<LinkSortButton sort={sort} onSort={setSort} />} />
                 )}
               {files !== null && files.length > 0 && <ListEnd more={more} />}
+              {band.box}
             </ViewList>
           </div>
         </main>
       </div>
-      {opened && <LinkFile key={opened.id} file={opened} stepped={stepped} onClose={() => (leaveOver(), setOpened(null))} previous={step(-1)} next={step(1)} />}
+      <Boxes>{opened && <LinkFile key={opened.id} file={opened} stepped={stepped} onClose={() => (leaveOver(), setOpened(null))} previous={step(-1)} next={step(1)} />}</Boxes>
+      {/* The open file has its own. */}
+      {!opened && <div className="toasts"><BoxFaultSaid part="Drive" className="toast" /></div>}
       {asking}
     </>
   );

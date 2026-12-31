@@ -88,19 +88,32 @@ func nullable(text sql.NullString) *string {
 // who may read them: its editors.
 func (api *API) revisionsOf(response http.ResponseWriter, request *http.Request, person member, q querier) (*file, string, bool) {
 	id := request.PathValue("fileId")
-	item, role, err := api.find(request.Context(), q, person, id, "reader")
-	if !api.answerFind(response, id, err) {
-		return nil, "", false
+	item, role, err := api.withVersions(request.Context(), q, person, id)
+	return item, role, api.answerVersion(response, id, err)
+}
+
+// withVersions is a file whose versions a person may see, or why not.
+func (api *API) withVersions(ctx context.Context, q querier, person member, id string) (*file, string, error) {
+	item, role, err := api.find(ctx, q, person, id, "reader")
+	switch {
+	case err != nil:
+		return nil, "", err
+	case item.isFolder() || item.isShortcut():
+		return nil, "", forbidden("revisionsNotSupported", "The file does not support revisions.")
+	case !atLeast(role, "writer"):
+		return nil, "", errInsufficient
 	}
-	if item.isFolder() || item.isShortcut() {
-		writeForbidden(response, "revisionsNotSupported", "The file does not support revisions.")
-		return nil, "", false
+	return item, role, nil
+}
+
+// answerVersion answers a call on a file's versions that was refused or
+// failed, saying whether the method goes on.
+func (api *API) answerVersion(response http.ResponseWriter, id string, err error) bool {
+	if refusal := new(apiError); errors.As(err, &refusal) {
+		writeFailure(response, err)
+		return false
 	}
-	if !atLeast(role, "writer") {
-		writeForbidden(response, "insufficientFilePermissions", "The user does not have sufficient permissions for this file.")
-		return nil, "", false
-	}
-	return item, role, true
+	return api.answerFind(response, id, err)
 }
 
 func (api *API) listRevisions(response http.ResponseWriter, request *http.Request, person member) {
@@ -151,24 +164,30 @@ func (api *API) listRevisions(response http.ResponseWriter, request *http.Reques
 }
 
 func (api *API) oneRevision(response http.ResponseWriter, request *http.Request, person member, q querier) (*file, string, *revisionRow, bool) {
-	item, role, ok := api.revisionsOf(response, request, person, q)
-	if !ok {
-		return nil, "", nil, false
+	fileID := request.PathValue("fileId")
+	item, role, r, err := api.oneVersion(request.Context(), q, person, fileID, request.PathValue("revisionId"))
+	return item, role, r, api.answerVersion(response, fileID, err)
+}
+
+// oneVersion is a version of a file a person may see it of, or why not.
+func (api *API) oneVersion(ctx context.Context, q querier, person member, fileID, id string) (*file, string, *revisionRow, error) {
+	item, role, err := api.withVersions(ctx, q, person, fileID)
+	if err != nil {
+		return nil, "", nil, err
 	}
-	id := request.PathValue("revisionId")
-	if api.refusedVersion(response, request, q, person, item, role, id) {
-		return nil, "", nil, false
+	if kept, err := api.versionKept(ctx, q, person, item, role, id); err != nil {
+		return nil, "", nil, err
+	} else if kept {
+		return nil, "", nil, errInsufficient
 	}
-	r, err := versionOf(request.Context(), q, item, id)
+	r, err := versionOf(ctx, q, item, id)
 	if errors.Is(err, sql.ErrNoRows) {
-		writeError(response, http.StatusNotFound, "notFound", "Revision not found: "+id+".")
-		return nil, "", nil, false
+		err = &apiError{status: http.StatusNotFound, reason: "notFound", message: "Revision not found: " + id + "."}
 	}
 	if err != nil {
-		writeBackendError(response, err)
-		return nil, "", nil, false
+		return nil, "", nil, err
 	}
-	return item, role, r, true
+	return item, role, r, nil
 }
 
 // versionOf is an item's version of an ID, "head" for its current one;
@@ -328,23 +347,29 @@ func (api *API) deleteRevision(response http.ResponseWriter, request *http.Reque
 		return
 	}
 	defer tx.Rollback()
-	item, role, r, ok := api.oneRevision(response, request, person, tx)
-	if !ok {
-		return
-	}
-	if !keepsVersions(item, role) {
-		writeForbidden(response, "insufficientFilePermissions", "Only the file's owner, or a shared drive's manager, may delete a version.")
-		return
-	}
-	err = api.dropVersion(ctx, tx, person, item, r.id)
-	if err == nil {
+	fileID := request.PathValue("fileId")
+	if _, _, err = api.droppedVersion(ctx, tx, person, fileID, request.PathValue("revisionId")); err == nil {
+		// Told before it is gone and after, for a link's file packed between the two holds it.
+		api.unmade.add(fileID)
 		err = tx.Commit()
+		api.unmade.add(fileID)
 	}
-	if err != nil {
-		writeFailure(response, err)
-		return
+	if api.answerVersion(response, fileID, err) {
+		response.WriteHeader(http.StatusNoContent)
 	}
-	response.WriteHeader(http.StatusNoContent)
+}
+
+// droppedVersion deletes a version of a file for a person who may, and is what
+// it deleted.
+func (api *API) droppedVersion(ctx context.Context, tx *sql.Tx, person member, fileID, id string) (*file, *revisionRow, error) {
+	item, role, r, err := api.oneVersion(ctx, tx, person, fileID, id)
+	if err == nil && !keepsVersions(item, role) {
+		err = forbidden("insufficientFilePermissions", "Only the file's owner, or a shared drive's manager, may delete a version.")
+	}
+	if err == nil {
+		err = api.dropVersion(ctx, tx, person, item, r.id)
+	}
+	return item, r, err
 }
 
 // dropVersion deletes one of a file's versions for a person: published on its

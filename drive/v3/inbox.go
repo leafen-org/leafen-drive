@@ -1,8 +1,6 @@
 package v3
 
 import (
-	"database/sql"
-	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -33,69 +31,19 @@ func (api *API) inbox(response http.ResponseWriter, request *http.Request, perso
 		writeInvalid(response, "Invalid pageToken.")
 		return
 	}
-	type row struct {
-		id, kind, fileID, role, subject, message, when, name, email string
-		ref, actor                                                  sql.NullString
-		// alone says a share its sharer told them of comes by no mail: this
-		// page is where they are told.
-		alone bool
-	}
 	mailed, err := api.mailsTo(ctx, person.UserID)
 	if err != nil {
 		writeBackendError(response, err)
 		return
 	}
-	// read is the person's notices that where says, newest first, at most limit of them (-1: all).
-	read := func(where string, limit int, args ...any) ([]row, error) {
-		rows, err := db.QueryContext(ctx, `SELECT n.id, n.kind, n.file_id, n.role, n.subject, n.message, n.ref_id, n.created_time, n.actor_id,
-			COALESCE(m.display_name, ''), COALESCE(m.email_address, ''),
-			n.kind = 'share' AND NOT `+mailTells+` AND EXISTS (SELECT 1 FROM notifications l WHERE l.file_id = n.file_id AND l.user_id = n.user_id AND l.kind = 'share' AND l.queued <> ?)
-			FROM notifications n LEFT JOIN members m ON m.user_id = n.actor_id LEFT JOIN user_settings s ON s.user_id = n.user_id
-			WHERE n.user_id = ? AND `+where+` ORDER BY n.created_time DESC, n.id DESC LIMIT ?`, append(append([]any{mailed, noticeKept, person.UserID}, args...), limit)...)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		var all []row
-		for rows.Next() {
-			var r row
-			if err := rows.Scan(&r.id, &r.kind, &r.fileID, &r.role, &r.subject, &r.message, &r.ref, &r.when, &r.actor, &r.name, &r.email, &r.alone); err != nil {
-				return nil, err
-			}
-			all = append(all, r)
-		}
-		return all, rows.Err()
+	read := func(where string, limit int, args ...any) ([]inboxNotice, error) {
+		return api.inboxNotices(ctx, person, mailed, where, limit, args...)
 	}
 	items, held := []inboxItemWire{}, api.rolesOf(db, person)
-	add := func(r row) error {
-		item, role, err := api.find(ctx, db, person, r.fileID, "reader")
-		shut, unnamed := errors.Is(err, errNotFound) || errors.Is(err, errInsufficient), false
-		if shut && (r.kind == "letter" || r.kind == "approvalRequest" || r.kind == "accessDenied") {
-			// Someone named this item to them, as the notice's mail does: its
-			// name, and where to ask for access. One they asked to open and may
-			// not has told them no name, nor does its refusal (notify.go).
-			item, err = loadFile(ctx, db, person, r.fileID)
-			unnamed = r.kind == "accessDenied"
-			shut = errors.Is(err, sql.ErrNoRows)
-		}
-		if shut {
-			return nil
-		}
-		if err != nil {
+	add := func(r inboxNotice) error {
+		item, role, unnamed, err := api.inboxShows(ctx, person, r)
+		if err != nil || item == nil {
 			return err
-		}
-		if item.SpamSince.Valid || role == "" && item.Trashed {
-			return nil
-		}
-		// The page holds files, and what asks something of the person: a folder
-		// shared with them, a shared drive they joined among them, is in Shared
-		// with me alone, unless it came with words to them, which are read here
-		// and nowhere else, or is theirs now, or its sharer told them of it and no
-		// mail did; a comment naming someone who can only view asks
-		// nothing of them there, though one they asked to be told of is told.
-		if r.kind == "share" && r.role != "owner" && r.message == "" && !r.alone && item.MimeType == FolderType ||
-			r.kind == "comment" && r.role != "commented" && !atLeast(role, "commenter") {
-			return nil
 		}
 		named := item.named()
 		if unnamed {
@@ -121,11 +69,7 @@ func (api *API) inbox(response http.ResponseWriter, request *http.Request, perso
 		return nil
 	}
 	if !paged {
-		open, err := read(`(n.kind = 'accessRequest' AND n.ref_id IN (SELECT id FROM access_proposals WHERE resolved_time IS NULL)
-			OR n.kind = 'approvalRequest' AND n.ref_id IN (SELECT id FROM approvals WHERE status = 'IN_PROGRESS')
-			OR n.kind = 'templateRequest' AND n.file_id IN (SELECT file_id FROM templates WHERE status = 'PENDING')
-			OR n.kind = 'signatureRequest' AND EXISTS (SELECT 1 FROM signature_signers s JOIN signature_requests q ON q.file_id = s.file_id
-				WHERE s.file_id = n.file_id AND q.status = 'PENDING' AND s.user_id = n.user_id AND s.status = 'PENDING'))`, -1)
+		open, err := read(openRequests, -1)
 		if err == nil {
 			for _, r := range open {
 				if err = add(r); err != nil {

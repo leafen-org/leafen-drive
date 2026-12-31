@@ -185,13 +185,7 @@ func (api *API) takePart(response http.ResponseWriter, request *http.Request, se
 				writeBackendError(response, err)
 				return 0, false
 			}
-			_, err = api.store.DB().ExecContext(ctx, `INSERT INTO upload_parts (upload_id, offset, key, size) VALUES (?, ?, ?, ?)`,
-				session, received, stored.Key, size)
-			if err == nil {
-				_, err = api.store.DB().ExecContext(ctx, `UPDATE uploads SET received = ?, content_length = ? WHERE id = ?`,
-					received+size, nullLength(length), session)
-			}
-			if err != nil {
+			if err := api.keepPart(ctx, session, received, stored.Key, size, length); err != nil {
 				_ = api.files.Delete(context.WithoutCancel(ctx), stored.Key)
 				writeBackendError(response, err)
 				return 0, false
@@ -204,6 +198,24 @@ func (api *API) takePart(response http.ResponseWriter, request *http.Request, se
 		return 0, false
 	}
 	return length.Int64, true
+}
+
+// keepPart puts a part a session was sent after those it has, both or neither:
+// a part kept that the session doesn't count is in the way of the same bytes
+// sent again.
+func (api *API) keepPart(ctx context.Context, session string, offset int64, key string, size int64, length sql.NullInt64) error {
+	tx, err := api.store.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO upload_parts (upload_id, offset, key, size) VALUES (?, ?, ?, ?)`, session, offset, key, size); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE uploads SET received = ?, content_length = ? WHERE id = ?`, offset+size, nullLength(length), session); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func nullLength(length sql.NullInt64) any {

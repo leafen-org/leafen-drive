@@ -23,6 +23,7 @@
         { "goName": "CanCreateDrives", "jsonName": "canCreateDrives", "goType": "bool", "tsType": "boolean", "about": "Whether the person may make shared drives: a guest, or whom the\norganization doesn't let, may not." },
         { "goName": "LeafenCanRequestSignatures", "jsonName": "leafenCanRequestSignatures", "goType": "bool", "tsType": "boolean", "about": "Whether the person may ask for signatures on PDFs." },
         { "goName": "LeafenCanTakeOut", "jsonName": "leafenCanTakeOut", "goType": "bool", "tsType": "boolean", "about": "Whether the organization lets them export all of theirs at once." },
+        { "goName": "LeafenRequestsWaiting", "jsonName": "leafenRequestsWaiting", "goType": "int", "tsType": "number", "about": "How many requests on the Activity page wait for the person's answer, 100\nat most." },
         { "goName": "RootFolderID", "jsonName": "rootFolderId", "goType": "string", "tsType": "string" },
         { "goName": "FolderColorPalette", "jsonName": "folderColorPalette", "goType": "[]string", "tsType": "string[]", "about": "The colors a folder may take; another given is kept as the nearest of\nthem." },
         { "goName": "AppInstalled", "jsonName": "appInstalled", "goType": "bool", "tsType": "boolean" },

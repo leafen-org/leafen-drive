@@ -2,6 +2,7 @@
 // open it, or owns it: pressed, it says what that means.
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { Apart } from "@leafen/shared-web/boxFault";
 import { sidesOf } from "@leafen/shared-web/readingSides";
 import { t } from "../i18n";
 import { Icon } from "../icons";
@@ -17,7 +18,7 @@ export function OutsideMark() {
         <Icon name="building" size={14} />
         {t("share.outside")}
       </button>
-      {from && createPortal(<Said from={from} onClose={() => setFrom(null)} />, document.body)}
+      {from && createPortal(<Apart onClose={() => setFrom(null)}><Said from={from} onClose={() => setFrom(null)} /></Apart>, document.body)}
     </span>
   );
 }

@@ -131,6 +131,8 @@ a:is(.pill-button, .text-button, .outline-button) { text-decoration: none; }
 .nav-list { list-style: none; margin: 0; padding: 0; }
 .nav-item { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 32px; padding-block: 0; padding-inline: 18px 16px; border-radius: 16px; color: var(--text); text-align: start; }
 .nav-item:hover { background: var(--hover); }
+.nav-count { margin-inline-start: auto; min-width: 20px; padding-inline: 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent);
+  font-size: 12px; line-height: 20px; text-align: center; }
 .nav-item.current { background: var(--nav-current); color: var(--picked-ink); }
 .nav-list > .part-end { margin-bottom: 16px; }
 /* The new menu 320 across. */
@@ -178,11 +180,11 @@ a:is(.pill-button, .text-button, .outline-button) { text-decoration: none; }
 }
 .details-head { display: flex; align-items: center; gap: 18px; min-height: 40px; }
 .details-title { flex: 1; font-size: 16px; line-height: 24px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Its early-access card under its windows and panes, whose buttons it would cover. */
+/* A card in the window's corner is under its windows and panes, whose buttons it would cover. */
 body { --leafen-early-access-layer: 14; }
 /* At a phone's width the card, and the boxes it stands on, are over the list's bottom: the list leaves their room under the last row. */
 @media (max-width: 600px) {
-  .view-scroll::after { content: ""; display: block; block-size: calc(var(--leafen-early-access-room, 0px) + var(--leafen-early-access-offset, 0px)); }
+  .view-scroll::after { content: ""; display: block; block-size: calc(var(--leafen-corner-room, 0px) + var(--leafen-early-access-offset, 0px)); }
 }
 /* A link in words, read before or not: blue, unless its place gives it a colour. */
 :where(a:not([class])) { color: var(--accent); }

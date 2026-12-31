@@ -111,6 +111,9 @@ func (api *API) updateReply(response http.ResponseWriter, request *http.Request,
 		return
 	}
 	if !api.commented(response, request, person, item, "", row.id, id, func(ctx context.Context, tx *sql.Tx) error {
+		if err := api.keepWords(ctx, tx, person, item.ID, row.id, id, false); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `UPDATE comment_replies SET content = ?, modified_time = ? WHERE id = ?`, *wanted.Content, Now(), id)
 		return err
 	}) {
@@ -126,6 +129,9 @@ func (api *API) deleteReply(response http.ResponseWriter, request *http.Request,
 		return
 	}
 	if !api.commented(response, request, person, item, "REPLY_DELETED", row.id, id, func(ctx context.Context, tx *sql.Tx) error {
+		if err := api.keepWords(ctx, tx, person, item.ID, row.id, id, true); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `UPDATE comment_replies SET deleted = 1, modified_time = ? WHERE id = ?`, Now(), id)
 		return err
 	}) {

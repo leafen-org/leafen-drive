@@ -415,15 +415,58 @@ func labelsKept(ctx context.Context, q querier, fileID string) ([]string, error)
 		UNION SELECT (kept ->> '$.label_id') || '/' || (kept ->> '$.field_id') || '/' || (kept ->> '$.value') FROM purged_rows WHERE file_id = ?1 AND source = 'file_label_values'`, fileID)
 }
 
-// keptFileOf reads a file as a keeper looks at it, there or deleted for good.
-func keptFileOf(ctx context.Context, q querier, id string) (keptFile, bool, error) {
-	one := keptFile{id: id}
-	err := q.QueryRowContext(ctx, `SELECT COALESCE(f.owner_id, ''), COALESCE(f.drive_id, ''), f.created_time, f.modified_time,
+// keptFilesQuery reads the files an ID (?1) is or was one's of, as a keeper
+// looks at them: the one there first, then those deleted for good.
+const keptFilesQuery = `SELECT COALESCE(f.owner_id, ''), COALESCE(f.drive_id, ''), f.created_time, f.modified_time,
 		COALESCE(CASE WHEN f.trashed THEN f.trashed_time END, d.deleted_time, '') FROM files f LEFT JOIN drives d ON d.id = f.drive_id WHERE f.id = ?1
 		UNION ALL SELECT COALESCE(f.owner_id, ''), COALESCE(f.drive_id, ''), f.created_time, f.modified_time, COALESCE(f.trashed_time, f.purged_time)
-		FROM purged_files f WHERE f.id = ?1 LIMIT 1`, id).Scan(&one.owner, &one.drive, &one.created, &one.modified, &one.trashed)
-	if errors.Is(err, sql.ErrNoRows) {
-		return one, false, nil
+		FROM purged_files f WHERE f.id = ?1`
+
+// keptFileOf reads a file as a keeper looks at it, there or deleted for good.
+func keptFileOf(ctx context.Context, q querier, id string) (keptFile, bool, error) {
+	files, err := keptFilesOf(ctx, q, id)
+	if err != nil || len(files) == 0 {
+		return keptFile{id: id}, false, err
 	}
-	return one, err == nil, err
+	return files[0], true, nil
+}
+
+// keptFilesOf are all an ID is or was one's of: a new file could once take the
+// ID of one deleted for good, and both are yet by it on a server where one did.
+func keptFilesOf(ctx context.Context, q querier, id string) ([]keptFile, error) {
+	rows, err := q.QueryContext(ctx, keptFilesQuery, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	files := []keptFile{}
+	for rows.Next() {
+		one := keptFile{id: id}
+		if err := rows.Scan(&one.owner, &one.drive, &one.created, &one.modified, &one.trashed); err != nil {
+			return nil, err
+		}
+		files = append(files, one)
+	}
+	return files, rows.Err()
+}
+
+// untilOf is until for what an ID names, there or deleted, the zero time for
+// nothing: what is kept beside a file — its versions, its comments, whose it
+// was — goes by the ID alone, so while one by it is kept, all is.
+func (deciding *keeper) untilOf(ctx context.Context, id string) (when time.Time, held bool, err error) {
+	files, err := keptFilesOf(ctx, deciding.q, id)
+	if err != nil {
+		return when, false, err
+	}
+	for _, item := range files {
+		until, holds, err := deciding.until(ctx, item)
+		if err != nil {
+			return when, false, err
+		}
+		if until.After(when) {
+			when = until
+		}
+		held = held || holds
+	}
+	return when, held, nil
 }

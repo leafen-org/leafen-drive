@@ -11,6 +11,7 @@
 // those invited at an address got no mail (serverReach.tsx): then it shows who
 // has access, their rows holding the links to hand on, as the documents' share
 // window stays open on them.
+import { Apart } from "@leafen/shared-web/boxFault";
 import { fileNameInLine } from "@leafen/shared-web/fileNames";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { copyText } from "@leafen/shared-web/copyText";
@@ -32,6 +33,7 @@ import { rolesOn } from "./roles";
 import { SendLink } from "./SendLink";
 import { invitedNotice, ReachNote, useInvitationMail } from "./serverReach";
 import { ShareSettings } from "./ShareSettings";
+import { TakeFiles } from "./TakeFiles";
 import { addressed, holdersOf, inShareOrder, isFolder, keptOut, linksOf, readAccess, saveChanges, stillHeld, type Access, type Change } from "./sharing";
 import "./share.css";
 
@@ -247,9 +249,12 @@ export function ShareDialog({ files: given, request: first }: { files: DriveFile
           <Icon name="link" size={18} /> {t("share.copyLink")}
         </button>
         <ReachNote />
+        <TakeFiles files={files} />
       </ShareWindow>
       {/* What changes of a person's access from above waits among the changes, back in the window, for Save; of a link's it changes at once. */}
-      {ask?.tree && <ParentAsk tree={ask.tree} busy={busy} onNo={answer} onYes={() => (ask.waits ? (answer(), void ask.run()) : void now(ask.run, undefined, ask.left).then(answer))} />}
+      <Apart onClose={answer}>
+        {ask?.tree && <ParentAsk tree={ask.tree} busy={busy} onNo={answer} onYes={() => (ask.waits ? (answer(), void ask.run()) : void now(ask.run, undefined, ask.left).then(answer))} />}
+      </Apart>
       {ask && !ask.tree && (
         <Confirm title={ask.title} yes={ask.yes} no={t("share.no")} busy={busy} onNo={() => setAsk(null)} onYes={() => void now(ask.run).then(() => setAsk(null))}>
           <p>{ask.body}</p>

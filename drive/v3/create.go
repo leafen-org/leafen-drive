@@ -84,6 +84,16 @@ type content struct {
 	head []byte
 }
 
+// usedID says whether an ID is or was an item's: one deleted for good keeps its
+// own, as what is kept of it — for the administrator to bring back, for a hold or
+// a retention rule — goes by it, and another by that ID was what they asked about.
+// The change log, never cut, says of every item that went that it did, however
+// long ago; the answer is the same whether anything of it is kept.
+func usedID(ctx context.Context, q querier, id string) (used bool, err error) {
+	err = q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM files WHERE id = ?1) OR EXISTS (SELECT 1 FROM changes WHERE file_id = ?1)`, id).Scan(&used)
+	return used, err
+}
+
 // insertFile writes a new item from what a client wrote, with its content
 // when it has some, and gives its ID.
 func (api *API) insertFile(ctx context.Context, q querier, person member, wanted metadata, body *content) (string, error) {
@@ -92,8 +102,8 @@ func (api *API) insertFile(ctx context.Context, q querier, person member, wanted
 		if !usable.MatchString(*wanted.ID) {
 			return "", invalid("The provided file ID is not usable.")
 		}
-		var taken bool
-		if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM files WHERE id = ?)`, *wanted.ID).Scan(&taken); err != nil {
+		taken, err := usedID(ctx, q, *wanted.ID)
+		if err != nil {
 			return "", err
 		}
 		if taken && wanted.LeafenEditsOf != "" {
@@ -235,6 +245,14 @@ func (api *API) insertFile(ctx context.Context, q querier, person member, wanted
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, person.organizationID, parent.Drive, parent.ID, name, store.NameKey(name), mimeType, description, nullIfEmpty(owner), created,
 		modified, person.UserID, size, md5, sha, revision, target, targetType, properties, appProperties, wanted.formatted); err != nil {
+		return "", err
+	}
+	if of := cmp.Or(wanted.copyOf, wanted.madeOf); of != nil {
+		if err := cameAsWell(ctx, q, of.ID, id); err != nil {
+			return "", err
+		}
+	}
+	if err := cameWithin(ctx, q, id); err != nil {
 		return "", err
 	}
 	if body != nil {

@@ -82,6 +82,22 @@ export function useCommenting({ id, file, doc, select, pages, pdf, drawn, zoom, 
     setPicking(false);
     setSelected(null);
   }
+  // What this device keeps of the file is there too as soon as it is read; the fields then begin with it, drawn anew.
+  const [back, setBack] = useState(0);
+  useEffect(() => {
+    let here = true;
+    void written.look(id).then((other) => {
+      if (!here || !other) return;
+      const its = written.opened(id);
+      // One begun by hand meanwhile stands; one come back to is as it is kept, or gone where it was sent from another tab.
+      setDraft((begun) => (begun && !begun.kept ? begun : its.draft && { ...its.draft, kept: true }));
+      setOpen((read) => read ?? its.active);
+      if (its.draft || its.active) (toBring.current = its.draft ? "draft" : its.active), setUp(true);
+      setBack((times) => times + 1);
+    });
+    return () => void (here = false);
+  }, [id]);
+  useEffect(() => written.leave(id, draft, active), [id, draft, active]);
   const now = useRef(id);
   now.current = id;
   const leaving = useRef<() => void>(unsaid);
@@ -327,6 +343,8 @@ export function useCommenting({ id, file, doc, select, pages, pdf, drawn, zoom, 
     /** The part marked as the one read or written on. */
     lit: draft && dark && !picking ? "draft" : active,
     held: (field: string) => written.heldIn(id, field),
+    /** Changes as what was written there comes back while they stand: the cards are drawn anew by it. */
+    back,
   };
 }
 

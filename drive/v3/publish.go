@@ -256,7 +256,9 @@ func seenBy(p *publication) string {
 // Where the server's key doesn't open its address — the drive's file put back
 // without the key it was sealed with — it says so in the address's place
 // (leafenPublishedLinkLost): the address people have opens all the same, and
-// the window offers a new one (revisionChangeWire.NewLink).
+// the window offers a new one (revisionChangeWire.NewLink). Whoever holds the
+// address opens the file with no sign-in, so a key that only reads, which
+// can't publish, hears that it is published without it.
 func (api *API) sayPublished(resource *revisionWire, p *publication, item *file, revision string, asHead bool, person member) {
 	if p == nil || !p.live || revision != p.of(item) && !asHead {
 		return
@@ -267,6 +269,10 @@ func (api *API) sayPublished(resource *revisionWire, p *publication, item *file,
 	token, err := api.store.Unseal(p.token)
 	if err != nil || token == "" {
 		resource.PublishedLinkLost = true
+		return
+	}
+	if person.readsOnly {
+		resource.Withheld = []string{"publishedLink"}
 		return
 	}
 	resource.PublishedLink = person.origin + publishedScreen + token

@@ -3,6 +3,7 @@
 // takes the place of, and the drives with their members; empty, it says what a
 // shared drive is for and offers to make one.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { sayHintWidth } from "@leafen/shared-web/overflowTitles";
 import { startOf } from "@leafen/shared-web/readingSides";
 import { api, quoted, type SharedDrive } from "../api";
 import { moreOf } from "../files/cellSaid";
@@ -49,6 +50,9 @@ function useWayUnder(head: RefObject<HTMLElement | null>, title: string): boolea
   }, [head, title]);
   return under;
 }
+
+// The search is as wide as what it says of itself, where that is long (--said, styles-views.css).
+const asWideAsItSays = (box: HTMLInputElement | null) => { if (box) sayHintWidth(box, box.parentElement!); };
 
 export function SharedDrives({ hidden }: { hidden: boolean }) {
   const { about, tick, aside, fail, layout, setPlace } = useDrive();
@@ -119,7 +123,7 @@ export function SharedDrives({ hidden }: { hidden: boolean }) {
         ) : (
           <label className="drive-search">
             <Icon name="search" size={20} />
-            <input aria-label={t("drives.search")} placeholder={t("drives.search")} value={text} onChange={(event) => setText(event.target.value)} />
+            <input ref={asWideAsItSays} aria-label={t("drives.search")} placeholder={t("drives.search")} value={text} onChange={(event) => setText(event.target.value)} />
           </label>
         )}
       </ViewTop>

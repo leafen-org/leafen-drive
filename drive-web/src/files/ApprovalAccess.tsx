@@ -67,7 +67,8 @@ export function ApprovalAccess({ file, people, busy, onBack, onSend }: { file: D
             <Face name={chip.name} small /> <span className="share-chip-name">{chip.name}</span>
           </span>
         )))}
-        {wider.audience && choice("audience", t("approval.openToOrganization", { organization: wider.name }))}
+        {wider.audience && choice("audience", t("approval.openToOrganization", { organization: wider.name }),
+          wider.audience.everyone && <span className="pick-hint">{t("share.serverWho")}</span>)}
         {choice("none", t("approval.leaveAccess"))}
         <div className="share-confirm-foot dialog-actions">
           <button className="text-button" onClick={onBack}>{t("share.cancel")}</button>

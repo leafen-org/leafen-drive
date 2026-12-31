@@ -91,7 +91,7 @@ func OpenWith(ctx context.Context, path string, shared *directory.Directory, key
 		db.Close()
 		return nil, fmt.Errorf("drive: open %s to read: %w", FileName, err)
 	}
-	store.to = &DB{writes: db, reads: reads}
+	store.to = &DB{writes: db, reads: reads, path: path}
 	return store, nil
 }
 

@@ -20,6 +20,7 @@
         { "goName": "ID", "jsonName": "id", "goType": "string", "tsType": "string" },
         { "goName": "Code", "jsonName": "code", "goType": "string", "tsType": "string", "about": "Its short address's code." },
         { "goName": "Link", "jsonName": "link", "goType": "string", "tsType": "string", "about": "Its short address, where its audience asks." },
+        { "goName": "Withheld", "jsonName": "withheld", "goType": "[]string", "tsType": "string[]", "optional": true, "about": "What of these a list leaves empty for a key that only reads, or an\ninstalled app: with either anyone may be able to ask in it." },
         { "goName": "Audience", "jsonName": "audience", "goType": "string", "tsType": "\"anyone\" | \"organization\"", "about": "Who may ask in it: anyone with its address, or the organization's people." },
         { "goName": "Accepting", "jsonName": "accepting", "goType": "bool", "tsType": "boolean", "about": "Whether it takes questions now." },
         { "goName": "Ended", "jsonName": "ended", "goType": "bool", "tsType": "boolean" },

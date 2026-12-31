@@ -322,15 +322,12 @@ func (service *Service) serveTemplate(response http.ResponseWriter, request *htt
 	}
 	// Asked again each time: its address stays when the package's version brings a new one.
 	response.Header().Set("Cache-Control", "private, no-cache")
-	// A Word file, a spreadsheet and a presentation start in the language
-	// their person reads Leafen in (engine_template_language.go).
-	if kind := map[string]string{"blank.docx": docxType, "blank.xlsx": xlsxType, "blank.pptx": pptxType}[name]; kind != "" && service.checks.Language != nil {
-		if code, err := service.checks.Language(request.Context(), identity.UserID); err == nil {
-			if blank, err := fs.ReadFile(pkg.Files, "templates/"+name); err == nil {
-				if theirs := blankInLanguage(name, blank, code); theirs != nil {
-					servedfiles.ServeSignedIn(response, request, servedfiles.File{Name: name, Type: kind}, bytes.NewReader(theirs))
-					return
-				}
+	// A Word file, a spreadsheet and a presentation start as their person does one (blankFor).
+	if kind := map[string]string{"blank.docx": docxType, "blank.xlsx": xlsxType, "blank.pptx": pptxType}[name]; kind != "" {
+		if blank, err := fs.ReadFile(pkg.Files, "templates/"+name); err == nil {
+			if theirs := service.blankFor(request.Context(), identity.UserID, name, blank); theirs != nil {
+				servedfiles.ServeSignedIn(response, request, servedfiles.File{Name: name, Type: kind}, bytes.NewReader(theirs))
+				return
 			}
 		}
 	}

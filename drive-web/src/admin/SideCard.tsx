@@ -3,6 +3,7 @@
 // of the company's groups or a unit, one of the three open at a time — or,
 // where there is no one to choose, how it stands.
 import { useState, type ReactNode } from "react";
+import { foundByName } from "@leafen/shared-web/soNamed";
 import { t } from "../i18n";
 import { Icon, type IconName } from "../icons";
 import type { AdminGroup, AdminUser } from "./adminApi";
@@ -72,7 +73,7 @@ function GroupChoice({ data, target, choose, types }: { data: AdminData; target:
   const wanted = text.trim().toLowerCase();
   const chosen = target.kind === "group" ? target.group.id : "";
   const marked = new Set(types.flatMap((type) => policiesOnGroups(data, type).map(({ group }) => group.id)));
-  const shown = wanted ? data.groups.filter((group) => group.name.toLowerCase().includes(wanted)).slice(0, 20) : data.groups.filter((group) => marked.has(group.id) || group.id === chosen);
+  const shown = wanted ? foundByName(data.groups, text, (group) => group.name).slice(0, 20) : data.groups.filter((group) => marked.has(group.id) || group.id === chosen);
   return (
     <div className="ac-tree">
       <label className="ac-pill-search">

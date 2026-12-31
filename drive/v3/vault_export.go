@@ -18,8 +18,9 @@ import (
 )
 
 // An export of a matter is what a search found as it was when the export was
-// made: the version of each file, kept until the export's time is over, and a
-// list of what they are. It is put together as it is downloaded.
+// made: the version of each file, kept until the export's time is over, a list
+// of what they are, and what was said of them. It is put together as it is
+// downloaded.
 
 // VaultExportPath is where an export is downloaded, at an address signed for
 // ten minutes (prepareExport), which a browser opens with no sign-in.
@@ -32,6 +33,11 @@ const (
 	exportTurn = 200
 )
 
+// exportsReading are the turns of the exports being made: each holds one of
+// the few connections the drive reads by until it is made, and everyone's
+// reads waited once exports had them all.
+var exportsReading = make(chan struct{}, 2)
+
 // exportedFile is what an export says of a file.
 type exportedFile struct {
 	foundFile
@@ -41,6 +47,8 @@ type exportedFile struct {
 	Viewers       []string `json:"viewers,omitempty"`
 	// Signatures are those asked of it, as they were then (exportedSignatures).
 	Signatures *fileSignatures `json:"signatures,omitempty"`
+	// Comments are what was said of it, as it was then (exportedComments).
+	Comments []exportedComment `json:"comments,omitempty"`
 }
 
 func (api *API) createExport(response http.ResponseWriter, request *http.Request, person member) {
@@ -94,14 +102,27 @@ const versionThen = `SELECT id, modified_time, blob, size FROM (
 	ORDER BY ?2 = '' OR received_time < ?2 DESC, received_time DESC, id LIMIT 1`
 
 // fillExport notes the files a search finds in an export, each with the
-// version it had before a time, or its last.
+// version it had before a time, or its last. The search is read at one moment:
+// it goes from the file changed last, so one changed as the export was made
+// went before what was read already, and was left out.
 func (api *API) fillExport(ctx context.Context, id string, search vaultSearch, before string) (files int, bytes int64, err error) {
+	select {
+	case exportsReading <- struct{}{}:
+		defer func() { <-exportsReading }()
+	case <-ctx.Done():
+		return 0, 0, ctx.Err()
+	}
+	moment, err := api.store.DB().Reads().BeginTx(ctx, nil)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer moment.Rollback()
 	after := ""
 	var ahead []foundFile // read and not written yet
 	turns := newPace(ctx, api.store.DB(), &api.requests, exportTurn, exportTurn)
 	for {
 		if len(ahead) == 0 {
-			if ahead, after, err = api.findFor(ctx, search, after, vaultReadMost); err != nil {
+			if ahead, after, err = api.findFor(ctx, moment, search, after, vaultReadMost); err != nil {
 				return files, bytes, err
 			}
 		}
@@ -123,6 +144,9 @@ func (api *API) fillExport(ctx context.Context, id string, search vaultSearch, b
 					return err
 				}
 				if facts.Signatures, err = exportedSignatures(ctx, tx, one.ID); err != nil {
+					return err
+				}
+				if facts.Comments, err = exportedComments(ctx, tx, one.ID, before); err != nil {
 					return err
 				}
 				facts.Size = size
@@ -256,7 +280,7 @@ func (api *API) exportByKey(response http.ResponseWriter, request *http.Request)
 		http.NotFound(response, request)
 		return
 	}
-	entries, list, signed, err := api.exportEntries(ctx, fields[0], fields[1])
+	entries, list, signed, said, err := api.exportEntries(ctx, fields[0], fields[1])
 	if err != nil {
 		writeBackendError(response, err)
 		return
@@ -271,25 +295,29 @@ func (api *API) exportByKey(response http.ResponseWriter, request *http.Request)
 	if signed != "" {
 		entries = append(entries, &zipEntry{id: "signatures", name: plain + "-signatures.json", mimeType: "application/json", modified: Now(), text: signed})
 	}
+	if said != "" {
+		entries = append(entries, &zipEntry{id: "comments", name: plain + "-comments.json", mimeType: "application/json", modified: Now(), text: said})
+	}
 	api.zipOut(ctx, response, entries, archiveZone(request), plain+".zip", "", plain+"-errors.txt")
 }
 
 // exportEntries are an export's files, the list of them, and the signatures
-// asked of them, "" for none. A file of an app passed on since it was made is
-// in the list with no name, and not among the files, until the app is taken back.
-func (api *API) exportEntries(ctx context.Context, id, userID string) (entries []*zipEntry, listed, signed string, err error) {
+// asked of them and the comments on them, "" for none. A file of an app passed
+// on since it was made is in the list with no name, and not among the files,
+// until the app is taken back.
+func (api *API) exportEntries(ctx context.Context, id, userID string) (entries []*zipEntry, listed, signed, said string, err error) {
 	handed, err := api.handedPlaces(ctx, api.store.DB(), userID)
 	if err != nil {
-		return nil, "", "", err
+		return nil, "", "", "", err
 	}
 	unnamed := api.unnamed(ctx, userID, handed)
 	rows, err := api.store.DB().QueryContext(ctx, `SELECT blob, facts FROM vault_export_files WHERE export_id = ? ORDER BY seq`, id)
 	if err != nil {
-		return nil, "", "", err
+		return nil, "", "", "", err
 	}
 	defer rows.Close()
 	var text strings.Builder
-	var signatures []map[string]any
+	var signatures, comments []map[string]any
 	// A byte order mark has a spreadsheet read the list as UTF-8.
 	text.WriteString("\xef\xbb\xbf")
 	list := csv.NewWriter(&text)
@@ -298,19 +326,22 @@ func (api *API) exportEntries(ctx context.Context, id, userID string) (entries [
 	for rows.Next() {
 		var blob, facts string
 		if err := rows.Scan(&blob, &facts); err != nil {
-			return nil, "", "", err
+			return nil, "", "", "", err
 		}
 		var one exportedFile
 		if err := json.Unmarshal([]byte(facts), &one); err != nil {
-			return nil, "", "", err
+			return nil, "", "", "", err
 		}
 		if title, without := unnamed(one.DriveID); without {
-			one.Name, one.Collaborators, one.Viewers, one.Signatures, blob = title, nil, nil, nil, ""
+			one.Name, one.Collaborators, one.Viewers, one.Signatures, one.Comments, blob = title, nil, nil, nil, nil, ""
 		}
 		asked := ""
 		if one.Signatures != nil {
 			asked = one.Signatures.Status
 			signatures = append(signatures, map[string]any{"DocID": one.ID, "Title": one.Name, "signatures": one.Signatures})
+		}
+		if len(one.Comments) > 0 {
+			comments = append(comments, map[string]any{"DocID": one.ID, "Title": one.Name, "comments": one.Comments})
 		}
 		ending := path.Ext(one.Name)
 		name := strings.TrimSuffix(one.Name, ending) + "_" + one.ID + ending
@@ -321,14 +352,20 @@ func (api *API) exportEntries(ctx context.Context, id, userID string) (entries [
 			strings.Join(one.Viewers, ", "), one.Version, one.VersionTime, cellText(name), strconv.FormatInt(one.Size, 10), strconv.FormatBool(one.Held), one.Until, asked})
 	}
 	list.Flush()
-	if len(signatures) > 0 {
-		written, err := json.MarshalIndent(signatures, "", "  ")
-		if err != nil {
-			return nil, "", "", err
+	for _, each := range []struct {
+		list []map[string]any
+		into *string
+	}{{signatures, &signed}, {comments, &said}} {
+		if len(each.list) == 0 {
+			continue
 		}
-		signed = string(written)
+		written, err := json.MarshalIndent(each.list, "", "  ")
+		if err != nil {
+			return nil, "", "", "", err
+		}
+		*each.into = string(written)
 	}
-	return entries, text.String(), signed, rows.Err()
+	return entries, text.String(), signed, said, rows.Err()
 }
 
 // cellText keeps a spreadsheet from taking a file's name for a formula.

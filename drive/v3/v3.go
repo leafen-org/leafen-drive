@@ -18,6 +18,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"leafen.org/leafen/internal/account"
@@ -65,7 +67,10 @@ const (
 
 // API answers the drive's API.
 type API struct {
-	store *store.Store
+	// What a link to another Leafen gives (bring_in_stands.go, bring_in_traces.go).
+	unmade versionsUnmade
+	traces tracesSeen
+	store  *store.Store
 	// directory is the organization the drive's people and shared drives
 	// are in, shared with the family's other services.
 	directory *directory.Directory
@@ -110,6 +115,12 @@ type API struct {
 	// are apps' places (place.go).
 	appPeople AppPeople
 	placed    appPlaces
+	// deleting is how many deletions for good go on now (making_room.go).
+	deleting atomic.Int64
+	// erasingDrives has the shared drives erased by one who asks at a time (erase_drives.go).
+	erasingDrives sync.Mutex
+	// letting says that stored files are let go of now (letGoSoon).
+	letting atomic.Bool
 	// placeUploads are the uploads to apps at work now (place_uploads.go).
 	placeUploads sessionsUnder
 	// installedApps lists the apps installed on the server that use the drive (installed_apps.go).
@@ -123,7 +134,7 @@ func New(data *store.Store, shared *directory.Directory, checks account.Checks, 
 	api := &API{store: data, directory: shared, checks: checks, files: files, mux: &routes{}, paper: pdfPaper{}, watched: watching{lately: map[string]time.Time{}},
 		archives: archiving{walks: make(chan struct{}, anonymousWalks)}, draws: make(chan struct{}, anonymousDraws)}
 	handle := func(pattern string, method func(http.ResponseWriter, *http.Request, member)) {
-		api.mux.HandleFunc(pattern, api.person(method))
+		api.mux.HandleFunc(pattern, api.person(makingRoom(pattern, method)))
 	}
 	handle(aboutGetHTTPMethod+" "+aboutGetPath, api.about)
 	api.adminRoutes(handle)
@@ -347,6 +358,12 @@ func (api *API) person(method func(http.ResponseWriter, *http.Request, member)) 
 			}
 		}
 		person.apps = doorOf(request, person)
+		person.readsOnly = identity.Grade == account.GradeRead || identity.App.ID != "" && request.Method == http.MethodGet
+		if identity.App.ID != "" && person.run == nil {
+			told := appPersonAnswer(response, request, person.Email)
+			defer told.end()
+			response = told
+		}
 		api.answered(method, response, request, person)
 	}
 }
@@ -371,6 +388,12 @@ type member struct {
 	// published is whose files may be open to anyone with the link, read once
 	// of each for a request with no sign-in (publishedOnce).
 	published *published
+	// readsOnly is a key that only reads, or an installed app's request that
+	// reads: what opens something to whoever holds it is left out of its answer.
+	readsOnly bool
+	// heldInside is a sign-in kept that writes nothing people outside open
+	// (api.heldInside).
+	heldInside bool
 	// domainAdmin is the server's administrator asking with
 	// useDomainAdminAccess, who manages every shared drive of the organization.
 	domainAdmin bool
@@ -403,6 +426,7 @@ func (api *API) join(ctx context.Context, identity account.Identity) (member, er
 		if name == identity.Name && email == identity.Email {
 			return person, nil
 		}
+		defer arriving()()
 		if _, err := db.ExecContext(ctx, `UPDATE members SET display_name = ?, email_address = ? WHERE user_id = ?`,
 			identity.Name, identity.Email, identity.UserID); err != nil {
 			return person, err
@@ -416,6 +440,7 @@ func (api *API) join(ctx context.Context, identity account.Identity) (member, er
 	if !errors.Is(err, sql.ErrNoRows) {
 		return person, err
 	}
+	defer arriving()()
 	organization, err := api.directory.Organization(ctx)
 	if err != nil {
 		return person, err
@@ -457,14 +482,6 @@ func (api *API) join(ctx context.Context, identity account.Identity) (member, er
 // writeError answers an error as Google's APIs shape one.
 func writeError(response http.ResponseWriter, status int, reason, message string) {
 	writeJSON(response, status, errorBody(status, reason, message))
-}
-
-// writeBackendError answers what the drive couldn't do now. The answer says
-// nothing of why, as it is anyone's to read; the server's log does
-// (failures.go).
-func writeBackendError(response http.ResponseWriter, err error) {
-	noteFailure(err)
-	writeError(response, http.StatusInternalServerError, "backendError", "Backend Error")
 }
 
 func writeNotFound(response http.ResponseWriter, id string) {

@@ -13,6 +13,7 @@ import { columnsFor, keepSort, orderFor, queryFor, sortOf, timeColumns, type Sor
 import { SortButton, sortedBy, SortRow } from "../files/Sorting";
 import { usePickingFingers } from "../files/pickingFingers";
 import { usePicking } from "../files/picking";
+import { useSelectBand } from "../files/selectBand";
 import { ListEnd, usePages } from "../files/pages";
 import { fileEdits, keptFiles } from "../files/shown";
 import { t } from "../i18n";
@@ -22,7 +23,7 @@ import { Menu, type MenuItem } from "../Menu";
 import { Confirm } from "../share/parts";
 import { sharingApi } from "../share/sharingApi";
 import { DetailsButton } from "../shell/DetailsButton";
-import { offItems, ViewList, ViewTop } from "../shell/View";
+import { ViewList, ViewTop } from "../shell/View";
 import { useDrive } from "../state";
 import "../share/share.css";
 
@@ -41,10 +42,11 @@ export function Spam() {
   );
   // It picks as every list picks (⇧ up to an item too).
   const picking = usePicking(files);
-  const { selected, setSelected, picked, select } = picking;
+  const { selected, setSelected, letGo, picked, select } = picking;
   const area = useRef<HTMLDivElement>(null);
   // Nothing opens here: a tap picks too.
   usePickingFingers(area, files, picking, null);
+  const band = useSelectBand(selected, setSelected, letGo);
   useEffect(() => setSelected(new Set()), [tick, setSelected]);
   const { columns, main } = columnsFor(SPAM, sort, { words: "" });
   const each = async (chosen: DriveFile[], act: (id: string) => Promise<unknown>, said: string) => {
@@ -69,7 +71,7 @@ export function Spam() {
   const showDetails = (file: DriveFile, tab: "details" | "activity" = "details") => (setFocused(file), setDetailsTab(tab), setDetailsPart(null), setDetailsOpen(true));
   const items = (chosen: DriveFile[]) => spamMenu(chosen, actions, showDetails, { free: () => void free(chosen), remove: () => setDeleting(chosen) });
   return (
-    <div className="file-view spam" ref={area} onClick={(event) => offItems(event) && setSelected(new Set())}>
+    <div className="file-view spam" ref={area} {...band.hears}>
       <ViewTop>
         <div className="view-head">
           <h1 className="view-title">{t("nav.spam")}</h1>
@@ -78,7 +80,7 @@ export function Spam() {
             <DetailsButton />
           </div>
         </div>
-        {picked.length > 0 && (
+        {(picked.length > 0 || band.holding) && (
           <div className="selection-bar" role="toolbar">
             <PickedCount count={picked.length} onClear={() => setSelected(new Set())} onAll={picking.everyFor(all)} />
             <i className="selection-rule" />
@@ -124,6 +126,7 @@ export function Spam() {
             <ListEnd more={more} />
           </>
         )}
+        {band.box}
       </ViewList>
       {menu && <Menu items={menu.items} x={menu.x} y={menu.y} onClose={() => setMenu(null)} className="item-menu" />}
       {deleting && (

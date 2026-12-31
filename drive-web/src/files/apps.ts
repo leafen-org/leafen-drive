@@ -7,6 +7,7 @@
 // that integration's state, and works on the files as the person.
 import { openPlace } from "../shell/openPlace";
 import { useEffect, useState } from "react";
+import { appLetsChanged } from "@leafen/shared-web/appLets";
 import { onComingBack } from "@leafen/shared-web/comingBack";
 import { fetchSignedIn } from "@leafen/shared-web/signedInRequests";
 import type { DriveFile } from "../api";
@@ -116,6 +117,8 @@ export async function disconnectApp(app: InstalledApp): Promise<void> {
   const slug = new URL(app.productUrl, window.location.href).pathname.split("/")[2] ?? "";
   const response = await fetchSignedIn(`/a/${encodeURIComponent(slug)}/_/allow?service=drive`, { method: "DELETE" });
   if (!response.ok) throw await refusalOf(response);
+  // Its own page, open in another tab, hears of it.
+  appLetsChanged(slug);
   forgetInstalledApps();
   await knowInstalledApps();
 }

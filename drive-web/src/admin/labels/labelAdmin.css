@@ -69,7 +69,7 @@ tr:hover > td > .label-row-moves, tr:focus-within > td > .label-row-moves,
 }
 /* Said whole: the console's own lists, a rule of whose comes later, have another edge and size. */
 .label-select > .one-pick > select {
-  height: 56px; padding-block: 0; padding-inline: 16px 36px; border: 1px solid var(--outline); border-radius: 4px; background: var(--bg); font-size: 16px;
+  height: 56px; padding-block: 0; padding-inline-start: 16px; border: 1px solid var(--outline); border-radius: 4px; background: var(--bg); font-size: 16px;
 }
 
 .label-field-cards { border: 1px solid var(--outline); border-radius: 8px; }

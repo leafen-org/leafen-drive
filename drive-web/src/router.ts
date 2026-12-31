@@ -1,6 +1,7 @@
 // The screens' addresses: the drive reads its page from the address, as the
 // server serves every page address the same document.
 import { useEffect, useState } from "react";
+import { goOn } from "./preview/overPage";
 
 export type Route =
   | { page: "root" }
@@ -76,9 +77,11 @@ export function readRoute(address: string): Route {
 
 /** Goes to an address of the screens without loading the page again. */
 export function go(path: string, replace = false): void {
-  if (replace) window.history.replaceState(null, "", path);
-  else window.history.pushState(null, "", path);
-  window.dispatchEvent(new PopStateEvent("popstate"));
+  goOn((inPlace) => {
+    if (inPlace) window.history.replaceState(null, "", path);
+    else window.history.pushState(null, "", path);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, replace);
 }
 
 /** The route the address names, following the history. */

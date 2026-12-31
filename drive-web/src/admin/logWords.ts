@@ -32,7 +32,7 @@ export const events = {
   CREATE_LABEL: "admin.log.labelCreated", PUBLISH_LABEL: "admin.log.labelPublished", CHANGE_LABEL: "admin.log.labelChanged", DISABLE_LABEL: "admin.log.labelDisabled",
   ENABLE_LABEL: "admin.log.labelEnabled", DELETE_LABEL: "admin.log.labelDeleted", CHANGE_LABEL_PERMISSION: "admin.log.labelPermission",
   MOVE_SHARED_DRIVE_TO_ORG_UNIT: "admin.log.driveMoved", DELETE_SHARED_DRIVE: "admin.log.driveDeleted", RESTORE_SHARED_DRIVE: "admin.log.driveRestored",
-  CHANGE_SHARED_DRIVE_SETTINGS: "admin.log.driveSettings",
+  CHANGE_SHARED_DRIVE_SETTINGS: "admin.log.driveSettings", ERASE_DELETED_FILES: "admin.log.deletedErased", ERASE_SHARED_DRIVE: "admin.log.driveErased",
 } satisfies Record<string, MessageKey>;
 
 export const eventName = (act: AdminAct) => (act.name in events ? t(events[act.name as keyof typeof events]) : act.name);
@@ -107,7 +107,8 @@ export function told(data: AdminData, act: AdminAct): string {
     const now = of("NEW_VALUE") || changed ? valueNamed(data, of("NEW_VALUE"), field) : "";
     said.push(changed ? labelled(title, fromTo(valueNamed(data, of("OLD_VALUE"), field), now)) : now ? labelled(title, now) : title);
     if (of("GROUP_PRIORITIES")) said.push(of("GROUP_PRIORITIES"));
-  } else if (of("BEGIN_DATE_TIME")) said.push(`${formatFull(of("BEGIN_DATE_TIME"))} – ${formatFull(of("END_DATE_TIME"))}`);
+  } else if (act.name === "ERASE_DELETED_FILES") said.push(t("admin.log.filesOf", { count: Number(of("FILE_COUNT")), used: shownBytes(Number(of("FREED_BYTES"))) }));
+  else if (of("BEGIN_DATE_TIME")) said.push(`${formatFull(of("BEGIN_DATE_TIME"))} – ${formatFull(of("END_DATE_TIME"))}`);
   else if (of("RULE_NAME") && of("NEW_VALUE")) said.push(t(of("NEW_VALUE") === "ACTIVE" ? "dlp.active" : "dlp.inactive"));
   else if (of("RULE_SCOPE")) {
     const scope = t(retentionScopes[of("RULE_SCOPE") as keyof typeof retentionScopes]), days = of("NEW_VALUE");

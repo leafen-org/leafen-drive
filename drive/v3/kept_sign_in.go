@@ -29,14 +29,26 @@ func signedInByBrowser(kept string) bool {
 	return json.Unmarshal([]byte(kept), &one) == nil && one.Session != ""
 }
 
-// signInAlive says whether a sign-in kept still signs its person in.
-func (api *API) signInAlive(ctx context.Context, userID, kept string) (bool, error) {
+// signInAlive says whether a sign-in kept still signs its person in; a
+// connection's key, while it may still do what is kept for it does (grade).
+func (api *API) signInAlive(ctx context.Context, userID, kept string, grade account.Grade) (bool, error) {
 	if api.checks.SessionAlive == nil {
 		return true, nil
 	}
-	var one keptSignIn
-	if err := json.Unmarshal([]byte(kept), &one); err != nil || one == (keptSignIn{}) {
+	person := signedInAs(userID, kept)
+	if person.SessionID == "" && person.ConnectionID == "" && person.PasswordID == "" {
 		return false, nil
 	}
-	return api.checks.SessionAlive(ctx, account.Identity{UserID: userID, SessionID: one.Session, ConnectionID: one.Connection, PasswordID: one.Password})
+	if person.ConnectionID != "" {
+		person.Grade = grade
+	}
+	return api.checks.SessionAlive(ctx, person)
+}
+
+// signedInAs is a person as a sign-in kept has them, with none where it
+// doesn't read.
+func signedInAs(userID, kept string) account.Identity {
+	var one keptSignIn
+	_ = json.Unmarshal([]byte(kept), &one)
+	return account.Identity{UserID: userID, SessionID: one.Session, ConnectionID: one.Connection, PasswordID: one.Password}
 }

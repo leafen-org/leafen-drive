@@ -113,6 +113,14 @@ func (api *API) ConsoleLets(response http.ResponseWriter, request *http.Request)
 		return false
 	}
 	if err := api.checks.TakeReauth(request, action); err != nil {
+		if identity.Key() {
+			// An agent is asked nothing about what isn't there (AppQuestion):
+			// it is told so, not to have its person prove who they are.
+			if _, err := api.asked(request, ""); refusal(err) != nil {
+				writeFailure(response, refusal(err))
+				return false
+			}
+		}
 		const message = "Confirm it's you to do this: it can't be undone."
 		writeJSON(response, http.StatusForbidden, written(errorResponseWire{Error: errorBodyWire{
 			Code: http.StatusForbidden, Message: message,

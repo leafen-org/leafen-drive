@@ -13,7 +13,8 @@
 .nav-inside { max-height: none; }
 .nav-list > .nav-inside li, .nav-inside li { margin-bottom: 0 !important; }
 .nav-console { margin-top: 12px; }
-.menu-swatches { display: grid; grid-template-columns: repeat(8, 30px); gap: 8px; padding: 4px 12px 8px; }
+/* Eight a line, closer together in a window where the menu has less than its 320. */
+.menu-swatches { display: grid; grid-template-columns: repeat(8, 30px); gap: 8px min(8px, (100vw - 280px) / 7); padding: 4px 12px 8px; }
 .swatch { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; color: var(--on-color); }
 .swatch:hover, .swatch:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 
@@ -83,7 +84,7 @@ button.activity-item:hover { background: color-mix(in srgb, var(--text) 8%, tran
 .activity-person .gone > span:first-child { text-decoration: line-through; }
 
 .account-menu {
-  position: fixed; top: 64px; inset-inline-end: 16px; z-index: 40; width: 372px; padding: 16px; border-radius: 28px;
+  position: fixed; top: 64px; inset-inline-end: 16px; z-index: 40; width: min(372px, 100vw - 32px); padding: 16px; border-radius: 28px;
   background: var(--bg); box-shadow: 0 1px 3px var(--shade-20), 0 4px 8px var(--shade-8); display: grid; justify-items: center; gap: 12px; text-align: center;
 }
 .account-menu .avatar { width: 80px; height: 80px; font-size: 32px; }
@@ -153,6 +154,8 @@ a.account-out { color: inherit; text-decoration: none; }
 .home .view-head { top: 0; z-index: 4; box-sizing: border-box; height: var(--home-head); padding-top: 8px; }
 .home :is(.section-row, .picked-place) { top: var(--home-head); }
 .home .section-row { z-index: 3; }
+/* Drawn from one section to another, the box goes over the line between them. */
+.home .select-band { z-index: 3; }
 .home .file-head { position: static; }
 .home .view-scroll { scroll-padding-block-start: calc(var(--home-head) + 48px); }
 /* Over the first section's name: what is being clicked doesn't move from under the pointer. */
@@ -178,8 +181,8 @@ a.account-out { color: inherit; text-decoration: none; }
 .details:has(> .tabs) { overflow: hidden; }
 .details:has(> .tabs) > .tabs ~ * { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: -8px -16px -24px; padding: 0 16px 24px; }
 .details:has(> .tabs) > .tabs ~ .details-body.parted { padding-inline: 0; }
-/* Beside a list the early-access card stands over the pane's foot, which leaves its room under the last line; narrower, the pane is over the card (styles-views.css). */
-@media (min-width: 701px) { .details:has(> .tabs) > .tabs ~ * { padding-block-end: calc(24px + var(--leafen-early-access-room, 0px)); } }
+/* Beside a list a card in the window's corner stands over the pane's foot, which leaves its room under the last line; narrower, the pane is over the card (styles-views.css). */
+@media (min-width: 701px) { .details:has(> .tabs) > .tabs ~ * { padding-block-end: calc(24px + var(--leafen-corner-room, 0px)); } }
 .details:has(> .tabs) > .tabs ~ *::-webkit-scrollbar { width: 8px; }
 .details:has(> .tabs) > .tabs ~ *::-webkit-scrollbar-thumb { border-radius: 4px; background: var(--scroll-thumb); }
 .details .activity-day { top: 0; }

@@ -3,6 +3,7 @@
 // that gives the signatures once all are filled in. Someone who isn't waited
 // for sees the PDF.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { api, type DriveFile } from "../api";
 import { useActions } from "../files/actions";
 import { useOfFile } from "../files/ofFile";
@@ -199,7 +200,7 @@ export function SignPage({ id }: { id: string }) {
       )}
       {/* All filled in, what is left is said where it is done. */}
       {!left.length && led && !adopting && <Balloon to=".sign-band-main" side="under">{t("sign.finishHere")}</Balloon>}
-      {adopting && <AdoptDialog name={name} initials={adopting.type === "initials"} onAdopt={adopt} onClose={() => setAdopting(null)} />}
+      <Boxes>{adopting && <AdoptDialog name={name} initials={adopting.type === "initials"} onAdopt={adopt} onClose={() => setAdopting(null)} />}</Boxes>
     </div>
   );
 }

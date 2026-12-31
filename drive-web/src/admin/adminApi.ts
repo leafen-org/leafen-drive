@@ -7,7 +7,7 @@ import { answer } from "../refusals";
 import type { DefaultTemplate, DefaultTemplateList, DefaultTemplateSource } from "../defaultTemplatesWire.generated";
 import type { TemplateCategory, TemplateCategoryName, TemplateList } from "../templatesWire.generated";
 import type { OutsideEditor, OutsideEditorChange, OutsideEditorList } from "../outsideEditorsWire.generated";
-import type { StorageUse, StorageUser, StorageUserList } from "../storageWire.generated";
+import type { StorageDeleted, StorageErase, StorageErased, StorageUse, StorageUser, StorageUserList } from "../storageWire.generated";
 import type { AdminSharedDrive, AdminSharedDriveList, MembershipMove } from "../adminDrivesWire.generated";
 import type { DataTransfer, DataTransferInsert } from "../transfersWire.generated";
 import type { LogActivities, LogActivity, LogEvent } from "../logWire.generated";
@@ -128,6 +128,9 @@ export const adminApi = {
       `/drive/admin/reports/v1/activity/users/${encodeURIComponent(userKey)}/applications/${application}?${new URLSearchParams(asked)}`);
   },
   storage: () => call<StorageUse>(`${leafen}/storage`),
+  /** What was deleted for good and takes the disk yet. */
+  deletedStorage: () => call<StorageDeleted>(`${leafen}/storage/deleted`),
+  eraseDeleted: (upTo: string) => call<StorageErased>(`${leafen}/storage/deleted:erase`, { method: "POST", body: JSON.stringify({ upTo } satisfies StorageErase) }),
   /** People by what their files take, the most first. */
   busiestUsers: (pageToken: string, most: number) =>
     call<StorageUserList>(`${leafen}/storage/users?${new URLSearchParams({ maxResults: String(most), pageToken })}`),

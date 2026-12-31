@@ -4,6 +4,7 @@
 // comes back. A locked file says so there, and its versions are only downloaded.
 import { sentencePlaces } from "@leafen/shared-web/sentencePlaces";
 import { fileNameInLine } from "@leafen/shared-web/fileNames";
+import { noSecondPress } from "@leafen/shared-web/pressTwice";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, ApiError, downloadFrom, readAll, type DriveFile, type Revision } from "../api";
@@ -168,10 +169,11 @@ export function Versions({ file }: { file: DriveFile }) {
  * waits for the server, its button pressed at once. */
 function DeleteAsk({ label, onNo, onYes }: { label: string; onNo: () => void; onYes: () => Promise<void> }) {
   const keyboard = useDialogKeyboard();
+  const [notTwice] = useState(noSecondPress);
   const [busy, setBusy] = useState(false);
   return createPortal(
     // Escape stops here, so the window under it stays open.
-    <div className="scrim over" onMouseDown={(event) => event.target === event.currentTarget && !busy && onNo()}
+    <div className="scrim over" {...notTwice} onMouseDown={(event) => event.target === event.currentTarget && !busy && onNo()}
       onKeyDown={(event) => event.key === "Escape" && (event.stopPropagation(), busy || onNo())}>
       <div className="dialog dialog-fit version-ask" {...keyboard}>
         <div className="dialog-title">{t("keep.deleteTitle")}</div>

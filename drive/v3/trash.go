@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"leafen.org/leafen/internal/keptroom"
 )
 
 // The trash: an item put in it takes what it holds along, comes back with it to
@@ -53,6 +55,7 @@ func trashedWith(ctx context.Context, q querier, id string) ([]string, error) {
 }
 
 func (api *API) trash(ctx context.Context, q querier, person member, item *file, role string) error {
+	defer keptroom.MakingRoom()()
 	if item.isDriveTop() || item.ID == person.rootFolderID || !item.Parent.Valid {
 		return forbidden("cannotModifyRootItem", "A drive's top folder can't go in the trash.")
 	}
@@ -148,6 +151,7 @@ func (api *API) homeOf(ctx context.Context, q querier, item *file) (string, erro
 // then the rest, deepest first (purgeOne), kept 25 days for the
 // administrator to bring back.
 func (api *API) remove(ctx context.Context, q querier, person member, item *file) error {
+	defer keptroom.MakingRoom()()
 	if err := api.rehomeOthers(ctx, q, person, item); err != nil {
 		return err
 	}
@@ -197,6 +201,7 @@ var errTakenBack = errors.New("restored from the trash")
 // item someone moved out meanwhile is theirs to keep. What someone put in
 // is read in another pass, given back or gone with the rest as the rest is.
 func (api *API) removeTree(ctx context.Context, person member, item *file, going func(context.Context, querier) (bool, error)) error {
+	defer api.deletingMuch()()
 	db := api.store.DB()
 	turns := newPace(ctx, db, &api.requests, removeTreeTurn, removeTreeMost)
 	columns, err := purgedColumns(ctx, db)
@@ -241,6 +246,11 @@ func (api *API) removeTree(ctx context.Context, person member, item *file, going
 				}
 			}
 			start := max(0, end-turns.size())
+			light, err := lightTurn(ctx, db, ids[start:end])
+			if err != nil {
+				return err
+			}
+			start = end - light
 			if err := turn(func(q querier) error {
 				inside, err := stillInside(ctx, q, item.ID, ids[start:end])
 				if err != nil {
@@ -270,7 +280,9 @@ func (api *API) removeTree(ctx context.Context, person member, item *file, going
 					}
 				}
 				return stayed(ctx, q, ids[start:end])
-			}); err != nil {
+			}); turns.smaller(ctx, err) {
+				continue
+			} else if err != nil {
 				return err
 			}
 			end = start
@@ -446,10 +458,15 @@ const removeTurn = 50
 func (api *API) removeInTurns(ctx context.Context, person member, query string, args ...any) error {
 	db := api.store.DB()
 	turns := newPace(ctx, db, &api.requests, 1, 1)
+	deleting := false
 	for {
 		ids, err := idsOf(ctx, db, query+` LIMIT ?`, append(append([]any{}, args...), removeTurn)...)
 		if err != nil {
 			return err
+		}
+		if len(ids) > 0 && !deleting {
+			deleting = true
+			defer api.deletingMuch()()
 		}
 		for index, id := range ids {
 			if index > 0 {

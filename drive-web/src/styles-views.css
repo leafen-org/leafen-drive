@@ -148,8 +148,10 @@
 .menu {
   position: fixed;
   pointer-events: auto;
-  min-width: 220px;
-  max-width: 360px;
+  /* How narrow it may be is each menu's own to say (--least); in a window with no room for that it has all but 8 at either side. */
+  --least: 220px;
+  min-width: min(var(--least), 100vw - 16px);
+  max-width: min(360px, 100vw - 16px);
   padding: 8px 0;
   border-radius: 4px;
   background: var(--menu);
@@ -225,9 +227,9 @@ kbd { padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); backg
 .file-row.drive-cols:not(.file-head) .file-name { font-weight: 500; }
 /* A picked drive's bar in the place of the search box: 40 high, 4 past it each way. */
 .selection-bar.drives-bar { margin-block: 5px 4px; margin-inline: -3px 0; }
-/* The drives' search: 200 by 32 under the head, in the chips' outline. */
+/* The drives' search: 200 by 32 under the head, in the chips' outline, wider where what it says of itself is longer (--said). */
 .drive-search {
-  display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: 200px; height: 32px;
+  display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: min(100%, max(200px, calc(var(--said, 0px) + 42px))); height: 32px;
   padding-block: 0; padding-inline: 6px 8px; margin-block: 9px 8px; margin-inline: 1px 0; border: 1px solid var(--outline); border-radius: 8px; color: var(--muted);
 }
 .drive-search input { min-width: 0; }
@@ -273,6 +275,9 @@ kbd { padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); backg
 .setup { container-type: inline-size; }
 .setup:lang(ko) { word-break: keep-all; overflow-wrap: break-word; }
 @container (max-width: 480px) {
+  /* Its words and its button share the line where both are long, each going on to a second one. */
+  .setup-head { padding-block: 8px; }
+  .setup-head > .text-button { flex: 0 1 auto; max-width: 50%; height: auto; min-height: 32px; padding-block: 6px; white-space: normal; }
   .setup-card { flex-wrap: wrap; column-gap: 12px; row-gap: 4px; }
   .setup-card > .grow { flex-basis: calc(100% - 112px); }
   .setup-card > .icon-button { order: 1; }

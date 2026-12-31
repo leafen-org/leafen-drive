@@ -35,6 +35,10 @@ func (api *API) captionRoutes(handle func(string, func(http.ResponseWriter, *htt
 const captionSelect = `SELECT c.id, c.language, c.name, c.file_name, c.format, c.enabled, c.author_id, c.created_time, c.modified_time,
 	COALESCE(m.display_name, ''), COALESCE(m.email_address, '') FROM caption_tracks c LEFT JOIN members m ON m.user_id = c.author_id`
 
+// captionOrder lists tracks (c) as they were put in: those a film was saved
+// with, all in one moment, in the film's own order.
+const captionOrder = ` ORDER BY c.created_time, c.rowid`
+
 func captionResource(person member, row scanner) (captionWire, error) {
 	var id, language, name, fileName, format, author, created, modified, authorName, authorEmail string
 	var enabled bool
@@ -67,7 +71,7 @@ func (api *API) listCaptions(response http.ResponseWriter, request *http.Request
 		writeBackendError(response, err)
 		return
 	}
-	rows, err := api.store.DB().QueryContext(ctx, captionSelect+` WHERE c.file_id = ? ORDER BY c.created_time, c.id`, item.ID)
+	rows, err := api.store.DB().QueryContext(ctx, captionSelect+` WHERE c.file_id = ?`+captionOrder, item.ID)
 	if err != nil {
 		writeBackendError(response, err)
 		return

@@ -23,6 +23,8 @@ const StoragePath = storageGetPath
 func (api *API) adminStorageRoutes(handle func(string, func(http.ResponseWriter, *http.Request, member))) {
 	handle(storageGetHTTPMethod+" "+storageGetPath, api.admin(api.getStorage))
 	handle(storageUsersHTTPMethod+" "+storageUsersPath, api.admin(api.listStorageUsers))
+	handle(storageDeletedHTTPMethod+" "+storageDeletedPath, api.admin(api.getDeletedStorage))
+	handle(storageEraseHTTPMethod+" "+storageErasePath, api.admin(api.eraseDeleted))
 }
 
 // getStorage answers what all files take, people's and the shared drives', and

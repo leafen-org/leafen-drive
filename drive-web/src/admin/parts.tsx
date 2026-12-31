@@ -4,6 +4,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { fieldEnter, imeComposing } from "@leafen/shared-web/fieldKeyBoundary";
 import { offeredFor, type FoundFor } from "@leafen/shared-web/foundFor";
+import { soNamedFirst } from "@leafen/shared-web/soNamed";
 import { initials } from "../format";
 import { t } from "../i18n";
 import { Icon } from "../icons";
@@ -180,7 +181,11 @@ export function PersonField({ value, onChange, label, notify }: { value: AdminUs
     if (!listing || !text.trim()) return setRead(null);
     let live = true;
     const wait = window.setTimeout(() => {
-      adminApi.users({ text: text.trim(), most: 10 }).then((answer) => live && (setRead({ words: text, all: answer.users }), setCurrent(0)), (error) => live && failed(notify)(error));
+      adminApi.users({ text: text.trim(), most: 10 }).then(({ users }) => {
+        if (!live) return;
+        setRead({ words: text, all: soNamedFirst(users, text, (one) => [one.name.fullName, one.primaryEmail]) });
+        setCurrent(0);
+      }, (error) => live && failed(notify)(error));
     }, 150);
     return () => {
       live = false;

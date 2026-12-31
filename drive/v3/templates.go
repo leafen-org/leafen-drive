@@ -217,7 +217,7 @@ func (api *API) putInGallery(ctx context.Context, tx *sql.Tx, person member, wan
 			}
 		}
 	}
-	return item.ID, nil
+	return item.ID, noteChange(ctx, tx, item.ID)
 }
 
 // copyForGallery makes the person's own copy of a file for the gallery, under
@@ -389,6 +389,9 @@ func (api *API) changeTemplate(ctx context.Context, tx *sql.Tx, person member, o
 	if _, err := tx.ExecContext(ctx, `UPDATE templates SET status = ? WHERE file_id = ?`, wanted.Status, one.fileID); err != nil {
 		return err
 	}
+	if err := noteChange(ctx, tx, one.fileID); err != nil {
+		return err
+	}
 	return tell(ctx, tx, notice{user: one.submitter, kind: "templateResult", file: one.fileID, actor: person.UserID, role: wanted.Status})
 }
 
@@ -400,7 +403,12 @@ func (api *API) removeTemplate(response http.ResponseWriter, request *http.Reque
 	if !api.answerRefused(response, id, err) {
 		return
 	}
-	if _, err := api.store.DB().ExecContext(ctx, `DELETE FROM templates WHERE file_id = ?`, id); err != nil {
+	if err := inTransaction(ctx, api.store.DB(), func(tx querier) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM templates WHERE file_id = ?`, id); err != nil {
+			return err
+		}
+		return noteChange(ctx, tx, id)
+	}); err != nil {
 		writeBackendError(response, err)
 		return
 	}

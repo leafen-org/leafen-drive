@@ -16,7 +16,9 @@
       "fields": [
         { "goName": "Kind", "jsonName": "kind", "goType": "string", "tsType": "\"drive#personList\"" },
         { "goName": "People", "jsonName": "people", "goType": "[]personWire", "tsType": "Person[]" },
-        { "goName": "Groups", "jsonName": "groups", "goType": "[]groupWire", "tsType": "Group[]", "optional": true, "keepsEmpty": true }
+        { "goName": "Groups", "jsonName": "groups", "goType": "[]groupWire", "tsType": "Group[]", "optional": true, "keepsEmpty": true },
+        { "goName": "UnknownIDs", "jsonName": "unknownIds", "goType": "[]string", "tsType": "string[]", "optional": true, "about": "Of the accounts asked for by id those this server has none of: one that\nis there and the person doesn't find is in neither list." },
+        { "goName": "NotEveryone", "jsonName": "notEveryone", "goType": "bool", "tsType": "boolean", "optional": true, "about": "Whether the person finds not everyone here, as an administrator has it: someone\nof a name asked for may be here all the same." }
       ]
     },
     {

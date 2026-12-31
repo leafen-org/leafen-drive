@@ -2,6 +2,7 @@
 // people and groups by name. It holds at once, whatever is published.
 import { useEffect, useState } from "react";
 import { fieldEnter, fieldEscape } from "@leafen/shared-web/fieldKeyBoundary";
+import { foundByName, soNamedFirst } from "@leafen/shared-web/soNamed";
 import { endOf } from "@leafen/shared-web/readingSides";
 import { Dialog } from "../../dialogs/Dialog";
 import { eachItem } from "../../files/each";
@@ -72,10 +73,10 @@ export function LabelPermissions({ label, permissions, data, onSaved }: { label:
     };
   }, [asked]);
   const found: Found[] = asked
-    ? [
+    ? soNamedFirst<Found>([
         ...people.map((user) => ({ key: `people/${user.id}`, name: called(user), note: user.primaryEmail, person: `people/${user.id}`, email: user.primaryEmail })),
-        ...data.groups.filter((group) => group.name.toLowerCase().includes(asked.toLowerCase())).slice(0, 6).map((group) => ({ key: `groups/${group.id}`, name: group.name, note: t("admin.groups"), group: `groups/${group.id}` })),
-      ].filter((one) => !given.some((each) => each.key === one.key))
+        ...foundByName(data.groups, asked, (group) => group.name).slice(0, 6).map((group) => ({ key: `groups/${group.id}`, name: group.name, note: t("admin.groups"), group: `groups/${group.id}` })),
+      ].filter((one) => !given.some((each) => each.key === one.key)), asked, (one) => [one.name, one.email])
     : [];
   const add = (one: Found) => (setGiven([...given, { ...one, role: "APPLIER" }]), setText(""));
   const roleMenu = (role: Role | "", pick: (role: Role) => void, last: MenuItem[]) => (event: React.MouseEvent) => {

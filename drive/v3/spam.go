@@ -106,10 +106,18 @@ func block(ctx context.Context, q querier, userID, other string) error {
 	if _, err := q.ExecContext(ctx, `INSERT OR IGNORE INTO blocked_people (user_id, blocked_id, blocked_time) VALUES (?, ?, ?)`, userID, other, now); err != nil {
 		return err
 	}
-	_, err := q.ExecContext(ctx, `UPDATE access_proposals SET resolved_time = ?1, resolution = 'denied' WHERE resolved_time IS NULL AND EXISTS (
-		SELECT 1 FROM files f WHERE f.id = access_proposals.file_id AND (f.owner_id = ?2 AND requester_id = ?3 OR f.owner_id = ?3 AND requester_id = ?2))`,
-		now, userID, other)
-	return err
+	asked, err := idsOf(ctx, q, `UPDATE access_proposals SET resolved_time = ?1, resolution = 'denied' WHERE resolved_time IS NULL AND EXISTS (
+		SELECT 1 FROM files f WHERE f.id = access_proposals.file_id AND (f.owner_id = ?2 AND requester_id = ?3 OR f.owner_id = ?3 AND requester_id = ?2))
+		RETURNING file_id`, now, userID, other)
+	if err != nil {
+		return err
+	}
+	for _, id := range asked {
+		if err := noteChange(ctx, q, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // listBlocked answers whom the person blocked.

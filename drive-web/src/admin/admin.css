@@ -18,6 +18,8 @@
 .ac-nav { grid-area: nav; display: flex; flex-direction: column; padding: 16px 0; overflow: auto; }
 .ac-nav-item { display: flex; align-items: center; gap: 12px; min-height: 40px; padding-block: 4px; padding-inline: 6px 16px; text-align: start; color: var(--text);
   border-start-start-radius: 0; border-start-end-radius: 20px; border-end-end-radius: 20px; border-end-start-radius: 0; text-decoration: none; }
+/* With no spaces in it, a Japanese or a Chinese name counted as one word as wide as itself, and ran out of the row. */
+.ac-nav-item:is(:lang(ja), :lang(zh)) { word-break: normal; }
 .ac-nav-item:hover { background: var(--hover); }
 .ac-nav-item.current { background: var(--nav-current); font-weight: 500; }
 .ac-nav-item.under { padding-inline-start: 62px; }
@@ -178,9 +180,8 @@ button.ac-turn:hover { background: var(--hover); color: var(--text); }
 .ac-person { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
 .ac-photo { border-radius: 50%; object-fit: cover; flex: none; }
 .ac-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-height: 52px; padding: 0 24px; color: var(--muted); font-size: 12px; }
-.ac-foot .list-pick { vertical-align: middle; margin-inline: 8px 16px; }
-.ac-foot .list-pick > select { min-height: 28px; padding-block: 0; padding-inline: 6px 26px; }
-.ac-foot .list-pick > .icon { inset-inline-end: 3px; }
+.ac-foot .list-pick { --pick-room: 26px; --pick-edge: 3px; vertical-align: middle; margin-inline: 8px 16px; }
+.ac-foot .list-pick > select { min-height: 28px; padding-block: 0; padding-inline-start: 6px; }
 .ac-first .icon { border-inline-start: 2px solid currentColor; }
 .ac-hint { display: flex; align-items: center; gap: 12px; margin: 16px 24px 0; padding: 12px 16px; border-radius: 2px; background: var(--accent-soft); }
 .ac-hint .icon { color: var(--accent); }
@@ -313,7 +314,7 @@ button.ac-turn:hover { background: var(--hover); color: var(--text); }
 
 /* On a phone's width the way back to the drive is what stands beside the name. */
 @media (max-width: 560px) {
-  .ac-brand { font-size: 18px; }
+  .ac-brand { min-width: 0; font-size: 18px; white-space: normal; }
   .ac-organization { display: none; }
   .ac-page, .ac-columns { padding: 12px; }
 }

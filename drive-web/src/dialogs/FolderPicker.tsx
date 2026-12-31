@@ -6,6 +6,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { serviceIconSrcSet, serviceIconUrl } from "@leafen/shared-web/serviceIcons";
 import { sentencePlaces } from "@leafen/shared-web/sentencePlaces";
 import { openNewTab } from "@leafen/shared-web/ownPlaces";
+import { noSecondPress } from "@leafen/shared-web/pressTwice";
 import { backKey, endOf, startOf } from "@leafen/shared-web/readingSides";
 import { Menu } from "../Menu";
 import { api, FOLDER, quoted, type DriveFile } from "../api";
@@ -448,8 +449,9 @@ export function FolderPicker({ title, current, at, action, exclude, moved = [], 
 /** The question over the picker: on its tinted ground, its words, Cancel and the action as words. */
 function PickQuestion({ question, onYes, onNo }: { question: PickAsk; onYes: () => void; onNo: () => void }) {
   const keyboard = useDialogKeyboard();
+  const [notTwice] = useState(noSecondPress);
   return (
-    <div className="scrim over" onMouseDown={(event) => event.target === event.currentTarget && onNo()} onKeyDown={(event) => event.key === "Escape" && (event.stopPropagation(), onNo())}>
+    <div className="scrim over" {...notTwice} onMouseDown={(event) => event.target === event.currentTarget && onNo()} onKeyDown={(event) => event.key === "Escape" && (event.stopPropagation(), onNo())}>
       <div className="pick-question" {...keyboard} role="alertdialog">
         <h2 className="dialog-title">{question.title}</h2>
         <p>{question.body}</p>

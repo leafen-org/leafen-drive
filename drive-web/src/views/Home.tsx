@@ -17,6 +17,7 @@ import { useListKeys } from "../files/listKeys";
 import { placeName, useNames } from "../files/names";
 import { usePickingFingers } from "../files/pickingFingers";
 import { usePicking } from "../files/picking";
+import { useSelectBand } from "../files/selectBand";
 import { SetupCards } from "../files/SetupCards";
 import { formatWhen } from "../format";
 import { t } from "../i18n";
@@ -27,7 +28,7 @@ import { LayoutToggle } from "../files/LayoutToggle";
 import { DetailsButton } from "../shell/DetailsButton";
 import { pointOf } from "../shell/pointOf";
 import { useDraggedOff } from "../shell/dragged";
-import { offItems, ViewList } from "../shell/View";
+import { ViewList } from "../shell/View";
 import { useDrive } from "../state";
 import { useIntoWorkspaces } from "./workspaceDeeds";
 
@@ -132,6 +133,7 @@ export function Home() {
   const picking = usePicking(listed);
   const { selected, setSelected, clear, letGo, picked, select, anchor, setAnchor, cursor, setCursor } = picking;
   usePickingFingers(area, listed, picking, actions.open);
+  const band = useSelectBand(selected, setSelected, letGo);
   const where = (file: DriveFile) => placeName(file, names, about.rootFolderId);
   const openMenu = (file: DriveFile, x: number, y: number) =>
     setMenu({
@@ -155,7 +157,7 @@ export function Home() {
       className="file-view home"
       ref={area}
       tabIndex={-1}
-      onClick={(event) => offItems(event) && letGo()}
+      {...band.hears}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
@@ -268,6 +270,7 @@ export function Home() {
             </>
           )}
         </section>
+        {band.box}
       </ViewList>
       {menu && <Menu items={menu.items} x={menu.x} y={menu.y} onClose={() => setMenu(null)} className="item-menu" />}
     </div>

@@ -38,8 +38,8 @@
   font: inherit; color: var(--text); background: transparent; border: 0; border-bottom: 1px solid var(--outline); padding: 4px 0; outline: none; width: 200px;
 }
 .captions-field input:focus, .captions-file input { border-bottom: 2px solid var(--accent); }
-.captions-field > .one-pick > select { height: auto; border-radius: 0; padding-inline-end: 28px; }
-.captions-field > .one-pick > .icon { inset-inline-end: 0; }
+.captions-field > .one-pick { --pick-room: 28px; --pick-edge: 0px; }
+.captions-field > .one-pick > select { height: auto; border-radius: 0; }
 .captions-field select option { color: initial; }
 .captions-count { justify-self: end; font-size: 11px; color: var(--muted); }
 .captions-form-actions { display: flex; gap: 12px; align-items: center; }

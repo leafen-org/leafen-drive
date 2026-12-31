@@ -152,8 +152,9 @@ const factsAt = (id: string) => `/drive/v3/files/${encodeURIComponent(id)}${quer
 
 export const api = {
   /** What is used of the person's storage, and of how much where it is limited. */
-  storageQuota: () => call<Pick<About, "storageQuota">>(`/drive/v3/about${query({ fields: "storageQuota" })}`).then((answer) => answer.storageQuota),
-  about: () => call<About>(`/drive/v3/about${query({ fields: "user,rootFolderId,storageQuota,folderColorPalette,leafenOrganization,canCreateDrives,leafenCanRequestSignatures,leafenCanTakeOut" })}`),
+  /** What of the person's drive changes as they use it. */
+  aboutNow: () => call<Pick<About, "storageQuota" | "leafenRequestsWaiting">>(`/drive/v3/about${query({ fields: "storageQuota,leafenRequestsWaiting" })}`),
+  about: () => call<About>(`/drive/v3/about${query({ fields: "user,rootFolderId,storageQuota,folderColorPalette,leafenOrganization,canCreateDrives,leafenCanRequestSignatures,leafenCanTakeOut,leafenRequestsWaiting" })}`),
 
   list: (q: string, orderBy: string, pageToken?: string, driveId?: string) =>
     call<Listed>(

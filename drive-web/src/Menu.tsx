@@ -5,6 +5,7 @@
 // next item that starts with it, Enter or Space picks.
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactElement } from "react";
 import { createPortal } from "react-dom";
+import { Apart } from "@leafen/shared-web/boxFault";
 import { aheadKey, backKey, fromStart, sidesOf } from "@leafen/shared-web/readingSides";
 import { t } from "./i18n";
 import { Icon, type IconName } from "./icons";
@@ -41,7 +42,10 @@ export type MenuItem =
       items?: MenuItem[];
     };
 
-export function Menu({ items, x, end, y, onClose, label, keep, className, onEnd, first }: {
+/** A menu, apart from the page (shared-web boxFault.tsx): one that can't be drawn closes, and the page stays. */
+export const Menu = (its: ComponentProps<typeof OpenMenu>) => <Apart onClose={its.onClose}><OpenMenu {...its} /></Apart>;
+
+function OpenMenu({ items, x, end, y, onClose, label, keep, className, onEnd, first }: {
   items: MenuItem[];
   /** Where on the window it starts, going on from there as the screen reads (startOf, a pointer); left out for one that ends at `end`. */
   x?: number;
@@ -121,7 +125,7 @@ export const PageMenu = (props: ComponentProps<typeof Menu>) => createPortal(<Me
 
 /** Where a submenu of a width stands: after its row or before it, its top at the row's and its first line 8 below; in a window with room for neither, over
    the menu from under the row. */
-function besideRow(row: DOMRect, width: number): { start: number; top: number } {
+export function besideRow(row: DOMRect, width: number): { start: number; top: number } {
   const { start, end } = sidesOf(row);
   if (end + width <= window.innerWidth) return { start: end, top: row.top };
   if (start >= width) return { start: start - width, top: row.top };

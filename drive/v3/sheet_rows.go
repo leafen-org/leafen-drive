@@ -220,6 +220,30 @@ func (api *API) SheetTabs(ctx context.Context, who account.Identity, fileID stri
 	return tabs, err
 }
 
+// SheetOutside says whether people outside the organization can open a file a
+// step adds rows to, and its name, "" to a person who can't open it.
+func (api *API) SheetOutside(ctx context.Context, userID, fileID string) (string, bool, error) {
+	db, person := api.store.DB(), member{}
+	person.UserID = userID
+	item, err := loadFile(ctx, db, person, fileID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, ErrSheetNotFound
+	} else if err != nil {
+		return "", false, err
+	}
+	outside, err := api.readOutside(ctx, db, item)
+	if err != nil {
+		return "", false, err
+	}
+	name := ""
+	if person, err := api.editorMember(ctx, db, userID); err == nil {
+		if seen, _, err := api.find(ctx, db, person, fileID, "reader"); err == nil {
+			name = seen.Name
+		}
+	}
+	return name, outside, nil
+}
+
 // AppendSheetRow adds a row under a sheet's last, its values by the names
 // of its columns, as the person: the spreadsheet's newest version, theirs.
 // One changed meanwhile is read again, a few times at most; one someone has
@@ -271,8 +295,10 @@ func (api *API) AppendSheetRow(ctx context.Context, userID, fileID, sheet string
 				changed = true
 				return nil
 			}
-			_, same, err = api.saveFromEditor(ctx, tx, person, now, role, stored, now.MimeType, savedKind)
-			return err
+			if _, same, err = api.saveFromEditor(ctx, tx, person, now, role, stored, now.MimeType, savedKind); err != nil {
+				return err
+			}
+			return cameWithin(ctx, tx, fileID)
 		})
 		if err != nil || changed || same {
 			api.letGo(request, stored)

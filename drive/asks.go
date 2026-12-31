@@ -49,6 +49,33 @@ func (service *Service) AppQuestion(request *http.Request, language string) (acc
 	return service.api.AppQuestion(request, language)
 }
 
+// AgentSends says which items people outside the organization can open a
+// request of an agent's would write in (app.Service's AgentSends).
+func (service *Service) AgentSends(request *http.Request, _ string) ([]account.OutsidePlace, error) {
+	if !service.ready() {
+		return nil, errors.New("drive: its file isn't open")
+	}
+	return service.api.AgentSends(request)
+}
+
+// SeenOutside says whether people from outside the organization see an
+// account's name and photo in the drive (app.Service's SeenOutside).
+func (service *Service) SeenOutside(ctx context.Context, userID string) (bool, error) {
+	if !service.ready() {
+		return false, errors.New("drive: its file isn't open")
+	}
+	return service.api.SeenOutside(ctx, userID)
+}
+
+// AgentNames are the items a request of an agent's reads and names otherwise
+// than by their IDs (app.Service's AgentNames).
+func (service *Service) AgentNames(request *http.Request) ([]string, error) {
+	if !service.ready() {
+		return nil, nil
+	}
+	return service.api.AgentNames(request)
+}
+
 // directoryRefuses tries a change of the organization's, which writes
 // nothing, and is what it would be refused with: no one is asked for a yes
 // that leads nowhere.

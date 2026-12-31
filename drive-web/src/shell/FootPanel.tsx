@@ -1,9 +1,10 @@
 // The boxes at the page's foot — what goes up, what comes down, what is brought
 // in from another drive — in what they share: a head that names one and folds
 // and closes it, the mark of what is done, and the place they stand in, which
-// the cards of the same corner (early access, shared-web earlyAccess.css)
+// the cards of the same corner (shared-web signedInByLink.css, newBuildCard.css)
 // stand over.
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { t } from "../i18n";
 import { Icon } from "../icons";
 
@@ -40,5 +41,5 @@ export function FootPanels({ children }: { children: ReactNode }) {
     watch.observe(box);
     return () => (watch.disconnect(), void style.removeProperty("--leafen-early-access-offset"));
   }, []);
-  return <div className="foot-panels" ref={place}>{children}</div>;
+  return <div className="foot-panels" ref={place}><Boxes>{children}</Boxes></div>;
 }

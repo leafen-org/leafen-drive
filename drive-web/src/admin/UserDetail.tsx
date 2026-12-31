@@ -4,6 +4,7 @@
 // service is on for them and the shared drives they are in, and in another
 // their groups. The account itself is the server's own administration's.
 import { useEffect, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { readAll } from "../api";
 import { formatDate } from "../format";
 import { t } from "../i18n";
@@ -80,8 +81,8 @@ export function UserDetail({ data, reload, notify, open, id }: ScreenProps & { i
           )}
         </div>
       </div>
-      {doing === "restore" && <RestoreDialog name={called(user)} restore={(from, to) => adminApi.restoreUser(user.id, from, to)} close={() => setDoing(null)} done={reload} notify={notify} />}
-      {doing === "unit" && <MoveDialog data={data} name={called(user)} from={bareId(unit)} move={move} close={() => setDoing(null)} />}
+      <Boxes>{doing === "restore" && <RestoreDialog name={called(user)} restore={(from, to) => adminApi.restoreUser(user.id, from, to)} close={() => setDoing(null)} done={reload} notify={notify} />}</Boxes>
+      <Boxes>{doing === "unit" && <MoveDialog data={data} name={called(user)} from={bareId(unit)} move={move} close={() => setDoing(null)} />}</Boxes>
     </>
   );
 }

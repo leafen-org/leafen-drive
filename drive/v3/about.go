@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // about answers about.get with its contract's record
@@ -71,6 +72,13 @@ func (api *API) about(response http.ResponseWriter, request *http.Request, perso
 		writeBackendError(response, err)
 		return
 	}
+	waiting := 0
+	if fields == "*" || strings.Contains(fields, "leafenRequestsWaiting") {
+		if waiting, err = api.requestsWaiting(request.Context(), person); err != nil {
+			writeBackendError(response, err)
+			return
+		}
+	}
 	writeFields(response, fields, aboutWire{
 		Kind:                       "drive#about",
 		LeafenOrganization:         leafenOrganizationWire{Name: organizationName, Administrator: administers, Outside: outside},
@@ -80,12 +88,13 @@ func (api *API) about(response http.ResponseWriter, request *http.Request, perso
 		CanCreateDrives:            canCreate,
 		LeafenCanRequestSignatures: canAsk,
 		// Whether the organization lets them export all of theirs (takeout.go).
-		LeafenCanTakeOut:   canTakeOut,
-		RootFolderID:       person.rootFolderID,
-		FolderColorPalette: folderColors,
-		AppInstalled:       true,
-		MaxUploadSize:      strconv.FormatInt(UploadMost, 10),
-		ExportFormats:      exportFormats(),
+		LeafenCanTakeOut:      canTakeOut,
+		LeafenRequestsWaiting: waiting,
+		RootFolderID:          person.rootFolderID,
+		FolderColorPalette:    folderColors,
+		AppInstalled:          true,
+		MaxUploadSize:         strconv.FormatInt(UploadMost, 10),
+		ExportFormats:         exportFormats(),
 		// Files keep their own formats: nothing is turned into another on its way in.
 		ImportFormats: map[string][]string{}, MaxImportSizes: map[string]string{},
 		DriveThemes: themes(),

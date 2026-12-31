@@ -18,7 +18,9 @@ import (
 // directory or not — a guest, someone who left —, as the items it is asked of
 // say it already: who owns one, who shared it, and, where the person sees its
 // sharing, whom it is shared with. It tells nothing of an item they don't see,
-// and never by an address an item doesn't show.
+// and never by an address an item doesn't show — to an installed app, which is
+// shown no one's (app_addresses.go), by none of the letters of one: it gives
+// the whole of an address it has.
 type whom struct {
 	// me is whether the person themself is meant.
 	me bool
@@ -65,8 +67,10 @@ func (api *API) meant(ctx context.Context, q querier, person member, value strin
 	if err != nil {
 		return whom{}, err
 	}
-	if found.addresses, err = waitingAt(ctx, q, value); err != nil {
-		return whom{}, err
+	if person.App.ID == "" {
+		if found.addresses, err = waitingAt(ctx, q, value); err != nil {
+			return whom{}, err
+		}
 	}
 	// An account's ID, one that is gone too: what it owned may be here still.
 	found.ids = append(found.ids, value)

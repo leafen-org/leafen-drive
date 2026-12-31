@@ -3,6 +3,7 @@
 // film's first scene, a text's first lines, or a picture of a kind the server
 // doesn't read — an SVG, an icon, an AVIF. The server draws the other pictures,
 // and PDFs, alone.
+import { forPlayer } from "@leafen/shared-web/forPlayer";
 import { api, type DriveFile } from "../api";
 import { drawPage, type PdfDocument } from "../preview/pdf";
 import { decodesHeic, drawHeic, isHeic } from "./heic";
@@ -61,7 +62,7 @@ function covering(picture: CanvasImageSource, across: number, down: number, anyS
 
 /** The first scene of the film at an address, read no further than that; it fails for one that hasn't come within `wait` milliseconds or isn't one the browser plays. */
 export async function firstScene(address: string, wait: number): Promise<HTMLCanvasElement | null> {
-  const film = document.createElement("video");
+  const film = document.createElement("video"), playable = await forPlayer(address);
   try {
     await new Promise<void>((ready, failed) => {
       const late = window.setTimeout(() => failed(new Error("late")), wait);
@@ -69,7 +70,7 @@ export async function firstScene(address: string, wait: number): Promise<HTMLCan
       film.onerror = () => (window.clearTimeout(late), failed(new Error("not a film it plays")));
       film.muted = true;
       film.preload = "auto";
-      film.src = address;
+      film.src = playable;
     });
     return ofFilm(film);
   } finally {

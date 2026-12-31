@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"leafen.org/leafen/internal/account"
+	"leafen.org/leafen/internal/keptroom"
 )
 
 // What becomes of an app's place: what it takes of the disk, its clearing with
@@ -24,11 +25,25 @@ type PlaceUse struct {
 	GoneFiles              int64
 }
 
+// sentVersion says of a version r that it is the one its file came to an app's
+// place with, w being what the place keeps of the file: what someone sent the
+// app, which writes over it as it likes. In the trash that is there for thirty
+// days, and so it is under what the app wrote over it, however many versions
+// that makes: outside the hundred a file keeps (pruneRevisions), and counted
+// among what the place takes. A file the app made itself in a person's run
+// can't be told from one they sent, and has its first version kept the same.
+const sentVersion = `r.received_time <= w.created_time`
+
+// placeBytes is what a file f of an app's place takes: what any file does, and
+// what someone sent under what the app wrote over it.
+const placeBytes = `COALESCE(f.size, 0) + f.kept_bytes + CASE WHEN f.replaced_time IS NULL THEN 0 ELSE COALESCE((SELECT SUM(r.size) FROM place_files w
+	JOIN revisions r ON r.file_id = w.file_id AND ` + sentVersion + ` WHERE w.file_id = f.id AND r.id IS NOT f.head_revision_id AND r.keep_forever = 0 AND r.name = ''), 0) END`
+
 // PlaceUses is what each app's place takes, by the app's ID.
 func (api *API) PlaceUses(ctx context.Context) (map[string]PlaceUse, error) {
 	rows, err := api.store.DB().QueryContext(ctx, `SELECT d.app_id,
-		COUNT(CASE WHEN f.trashed = 0 THEN 1 END), COALESCE(SUM(CASE WHEN f.trashed = 0 THEN COALESCE(f.size, 0) + f.kept_bytes END), 0),
-		COUNT(CASE WHEN f.trashed = 1 THEN 1 END), COALESCE(SUM(CASE WHEN f.trashed = 1 THEN COALESCE(f.size, 0) + f.kept_bytes END), 0),
+		COUNT(CASE WHEN f.trashed = 0 THEN 1 END), COALESCE(SUM(CASE WHEN f.trashed = 0 THEN `+placeBytes+` END), 0),
+		COUNT(CASE WHEN f.trashed = 1 THEN 1 END), COALESCE(SUM(CASE WHEN f.trashed = 1 THEN `+placeBytes+` END), 0),
 		(SELECT COUNT(*) FROM purged_files p WHERE p.drive_id = d.id AND p.mime_type NOT IN ('`+FolderType+`', '`+ShortcutType+`'))
 		FROM drives d LEFT JOIN files f ON f.drive_id = d.id AND f.mime_type NOT IN ('`+FolderType+`', '`+ShortcutType+`')
 		WHERE d.app_id IS NOT NULL GROUP BY d.app_id`)
@@ -53,7 +68,7 @@ func (api *API) PlaceUses(ctx context.Context) (map[string]PlaceUse, error) {
 // day is on its way out (forgetWaiting) and counts no more, however long that
 // takes.
 func (api *API) GuestBytes(ctx context.Context, appID string) (bytes int64, err error) {
-	err = api.store.DB().QueryRowContext(ctx, `SELECT COALESCE(SUM(COALESCE(f.size, 0) + f.kept_bytes), 0) FROM drives d
+	err = api.store.DB().QueryRowContext(ctx, `SELECT COALESCE(SUM(`+placeBytes+`), 0) FROM drives d
 		JOIN files f ON f.drive_id = d.id JOIN place_files w ON w.file_id = f.id
 		WHERE d.app_id = ? AND w.visit <> '' AND (w.waiting = 0 OR w.created_time >= ?)`, appID, waitedOut(time.Now())).Scan(&bytes)
 	return bytes, err
@@ -65,6 +80,7 @@ func (api *API) GuestBytes(ctx context.Context, appID string) (bytes int64, err 
 // place, where the administrators' matters find it; kept is how many files that
 // is. The place stays, empty. Asked again, it goes on where it stopped.
 func (api *API) ClearPlace(ctx context.Context, appID string) (kept int, err error) {
+	defer keptroom.MakingRoom()()
 	db := api.store.DB()
 	place, _, err := api.placeAt(ctx, db, appID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -85,9 +101,10 @@ func (api *API) ClearPlace(ctx context.Context, appID string) (kept int, err err
 		return 0, err
 	}
 	now := time.Now()
-	if err := api.forget(ctx, `SELECT id FROM purged_files WHERE drive_id = ? AND `+notKept("purged_files.id")+` LIMIT ?`, place, now); err != nil {
+	if _, err := api.forget(ctx, now, `drive_id = ?`, place); err != nil {
 		return 0, err
 	}
+	api.letGoSoon()
 	err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM purged_files WHERE drive_id = ? AND mime_type NOT IN ('`+FolderType+`', '`+ShortcutType+`')`,
 		place).Scan(&kept)
 	return kept, err
@@ -113,8 +130,8 @@ func (api *API) RestorePlace(ctx context.Context, appID string, since time.Time)
 		return 0, err
 	}
 	from, by := since.UTC().Format(timeLayout), appSystem(appID)
-	restored, _, err := bringing{api: api, drive: place, asBefore: true}.inTurns(ctx, `SELECT id, COALESCE(parent_id, '') FROM purged_files WHERE drive_id = ? AND purged_time >= ?
-		AND (trashed = 0 OR trashed_time >= ?) ORDER BY purged_time, purge_root, purge_depth`, place, from, from)
+	restored, _, err := bringing{api: api, drive: place, asBefore: true}.inTurns(ctx, `drive_id = ? AND purged_time >= ?
+		AND (trashed = 0 OR trashed_time >= ?)`, place, from, from)
 	if err != nil {
 		return restored, err
 	}
@@ -180,10 +197,6 @@ func (api *API) ForgetGuestFiles(ctx context.Context, now time.Time) error {
 	}
 	return api.dropUntaken(ctx, now, ` AND w.visit <> ''`)
 }
-
-// workHeld says the server's work is another's now (account.Checks.WorkHeld):
-// what waits here may have been taken there.
-func (api *API) workHeld() bool { return api.checks.WorkHeld != nil && api.checks.WorkHeld() }
 
 // waitedOut is when what waits since before it has had its day.
 func waitedOut(now time.Time) string { return now.Add(-waitsFor).UTC().Format(timeLayout) }

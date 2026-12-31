@@ -22,15 +22,16 @@ export function RulesLog({ notify, open }: ScreenProps) {
   useEffect(() => void protectionApi.rules().then((answer) => setRules(answer.rules), () => undefined), []);
   // Opened from a rule, the log is of it alone, named once the rules are read.
   const [asked] = useState(() => new URLSearchParams(window.location.search).get("rule") ?? "");
+  // A trust rule's events have no severity, a rule about what files hold being the one that is given one.
   return (
     <LogPage path="reporting/audit/rules" file="rules-log" wide notify={notify} open={open} first={asked ? { rule: { value: asked, shown: "" } } : undefined}
       filters={[
-        { id: "date", label: "admin.log.date", kind: "dates" },
-        { id: "rule", label: "dlp.log.rule", kind: "choice", options: rules.map((rule) => ({ value: rule.id, label: rule.displayName })) },
-        { id: "event", label: "admin.log.event", kind: "choice", options: Object.entries(events).map(([value, label]) => ({ value, label: t(label) })) },
-        { id: "actor", label: "admin.log.actor", kind: "person" },
-        { id: "title", label: "admin.driveLog.name", kind: "text" },
-        { id: "severity", label: "dlp.severityName", kind: "choice", options: Object.entries(severities).map(([value, label]) => ({ value, label: t(label) })) },
+        { id: "date", label: "admin.log.date", field: "time", kind: "dates" },
+        { id: "rule", label: "dlp.log.rule", field: "rule_id", kind: "choice", options: rules.map((rule) => ({ value: rule.id, label: rule.displayName })) },
+        { id: "event", label: "admin.log.event", field: "event_name", kind: "choice", options: Object.entries(events).map(([value, label]) => ({ value, label: t(label) })) },
+        { id: "actor", label: "admin.log.actor", field: "actor", kind: "person" },
+        { id: "title", label: "admin.driveLog.name", field: "doc_title", kind: "text", words: true },
+        { id: "severity", label: "dlp.severityName", field: "severity", kind: "choice", options: Object.entries(severities).map(([value, label]) => ({ value, label: t(label) })) },
       ]}
       heads={heads.map((label) => ({ label, kind: label === "dlp.log.rule" ? "opens" : label === "admin.log.actor" ? "actor" : undefined }))}
       read={async (on, asked) => {
@@ -43,7 +44,7 @@ export function RulesLog({ notify, open }: ScreenProps) {
             const action = of("triggered_action") as ActionType;
             const did = [of("rule_type") === "TRUST" ? t("trust.title") : action in actions && t(actions[action]), of("outcome") in outcomes && t(outcomes[of("outcome")])].filter(Boolean).join(" — ");
             const cells = [stamp(activity.id.time), of("rule_name"), act.name in events ? t(events[act.name]) : act.name, did,
-              of("doc_title"), found(of("matched_detectors")), t(severities[(of("severity") || "LOW") as Severity]), activity.actor.email || activity.actor.displayName, of("owner"),
+              of("doc_title"), found(of("matched_detectors")), of("severity") && t(severities[of("severity") as Severity]), activity.actor.email || activity.actor.displayName, of("owner"),
               of("recipients") === "anyone" ? t("share.anyone") : of("recipients"), of("scan_type") && t(of("scan_type") === "CONTINUOUS_SCAN" ? "dlp.log.everyFile" : "dlp.log.changedFile")];
             return { id: `${activity.id.uniqueQualifier}-${at}`, cells, facts: [...heads.map((name, index): [string, string] => [t(name), cells[index]]), [t("admin.driveLog.id"), of("doc_id")], [t("dlp.log.ruleId"), of("rule_id")]] };
           })),

@@ -3,6 +3,7 @@
 // It is heard at the list, before its items hear of it, so that they need nothing of their own for it.
 import { useEffect, useRef, type RefObject } from "react";
 import { flushSync } from "react-dom";
+import { byFinger } from "@leafen/shared-web/byFinger";
 import { followPress } from "./followPress";
 
 /** How long a finger stays on an item to pick it, and how far it may stray meanwhile. */
@@ -38,12 +39,9 @@ export function useFingers<Item>(area: RefObject<HTMLElement | null>, fingers: F
   useEffect(() => {
     const list = area.current;
     if (!list) return;
-    // Whether the last press was a finger's, and whether it held an item, after which its end is no tap.
-    let finger = false;
+    // Whether the last press held an item, after which its end is no tap.
     let held = false;
     let leave = () => {};
-    // An event that says what it was made with is believed; not every browser's click does.
-    const byFinger = (event: Event) => ((event as PointerEvent).pointerType === undefined ? finger : (event as PointerEvent).pointerType === "touch");
     const itemOf = (event: Event) => (event.target instanceof Element ? latest.current.at(event.target) : null);
     const hold = (item: Item) => {
       if (!held) latest.current.hold?.(item);
@@ -52,8 +50,8 @@ export function useFingers<Item>(area: RefObject<HTMLElement | null>, fingers: F
     const heard: { [Kind in "pointerdown" | "contextmenu" | "dragstart" | "click" | "dblclick"]: (event: HTMLElementEventMap[Kind]) => void } = {
       pointerdown: (event) => {
         leave();
-        [finger, held] = [event.pointerType === "touch", false];
-        const item = finger && event.isPrimary && latest.current.hold ? itemOf(event) : null;
+        held = false;
+        const item = byFinger(event) && event.isPrimary && latest.current.hold ? itemOf(event) : null;
         if (item === null) return;
         const timer = window.setTimeout(() => hold(item), HELD);
         // One that goes on moving scrolls the list.
@@ -65,7 +63,7 @@ export function useFingers<Item>(area: RefObject<HTMLElement | null>, fingers: F
         if (item !== null) (stop(event), hold(item));
       },
       dragstart: (event) => {
-        const item = finger ? itemOf(event) : null;
+        const item = byFinger(event) ? itemOf(event) : null;
         // Picked before the item says what is dragged.
         if (item !== null) flushSync(() => hold(item));
       },
@@ -80,7 +78,7 @@ export function useFingers<Item>(area: RefObject<HTMLElement | null>, fingers: F
         if (latest.current.tap(item)) onceAt(event);
       },
       dblclick: (event) => {
-        if (finger && itemOf(event) !== null) stop(event);
+        if (byFinger(event) && itemOf(event) !== null) stop(event);
       },
     };
     const kinds = Object.entries(heard) as [string, (event: Event) => void][];

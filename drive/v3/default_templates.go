@@ -244,6 +244,9 @@ func (api *API) syncDefaultTemplate(response http.ResponseWriter, request *http.
 		if err := api.applyUpdate(ctx, tx, person, published, role, metadata{fileChangeWire: fileChangeWire{Name: &source.Name}}, "", "", body); err != nil {
 			return err
 		}
+		if err := cameOver(ctx, tx, source.ID, published.ID); err != nil {
+			return err
+		}
 		one.sourceRevision = source.HeadRevision.String
 		_, err = tx.ExecContext(ctx, `UPDATE default_templates SET source_revision = ? WHERE id = ?`, one.sourceRevision, one.id)
 		return err

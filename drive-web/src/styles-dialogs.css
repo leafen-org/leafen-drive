@@ -1,5 +1,6 @@
 /* The drive's dialogs: their titles, buttons and widths by what they ask. Loaded after styles.css and styles-views.css. */
-.scrim { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 30; }
+/* One column as wide as the screen: left to itself it grew with a long line in the window, past the screen on a phone. */
+.scrim { position: fixed; inset: 0; background: var(--scrim); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; z-index: 30; }
 /* Over an editor the sharing windows, and the wait for one, dim the page deeper than the others, as the page does itself till they show. */
 :root[data-framed] .scrim:is([aria-busy], :has(> .share-window)):not(.over, .scrim ~ .scrim, .scrim .scrim) { background: var(--scrim-framed); }
 .dialog {
@@ -70,20 +71,17 @@
 .text-field { width: 100%; padding: 12px; border: 1px solid var(--outline); border-radius: 6px; background: transparent; outline: none; }
 .text-field:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 textarea.text-field { min-height: 80px; resize: vertical; }
-/* A list to pick one from (OnePick.tsx): the browser's own, with the drive's triangle in the middle of its height near its end. */
-.list-pick { position: relative; display: inline-grid; min-width: 0; color: var(--text); }
-.list-pick > select { width: 100%; appearance: none; text-overflow: ellipsis; }
-.list-pick:not(.one-pick) > select { padding-inline-end: 30px; }
-.list-pick > .icon { position: absolute; inset-inline-end: 6px; inset-block: 0; margin-block: auto; pointer-events: none; }
+/* A list to pick one from (OnePick.tsx), with the drive's triangle near its end (shared-web listPick.css). */
+.list-pick { --pick-room: 30px; --pick-edge: 6px; color: var(--text); }
+.list-pick > select { text-overflow: ellipsis; }
 .list-pick:has(> select:disabled) { opacity: 0.5; }
-.list-pick > select:disabled { opacity: 1; }
+.list-pick > :is(select:disabled, .icon) { opacity: 1; }
 /* A field of the drive's windows: its triangle 10 by 5, 19 in from the field's end. */
-.one-pick { display: grid; }
+.one-pick { --pick-room: 36px; --pick-edge: 12px; display: grid; }
 .one-pick > select {
-  height: 44px; padding-block: 0; padding-inline: 12px 36px; border: 1px solid var(--outline); border-radius: 4px; background: transparent; color: inherit;
+  height: 44px; padding-block: 0; padding-inline-start: 12px; border: 1px solid var(--outline); border-radius: 4px; background: transparent; color: inherit;
   font: inherit; font-size: 16px;
 }
-.one-pick > .icon { inset-inline-end: 12px; }
 /* A window waiting on what it reads: a spinner in its middle, shown where that takes more than a moment. */
 .dialog-wait { width: 28px; height: 28px; box-sizing: border-box; border: 3px solid var(--accent); border-block-start-color: transparent;
   border-radius: 50%; animation: dialog-wait-turn 1s linear infinite, dialog-wait-later 1ms 100ms both; }
@@ -96,6 +94,7 @@ textarea.text-field { min-height: 80px; resize: vertical; }
    boxed one by one at its end 4 apart, and the guide's link 16 into a foot 60 high. */
 .dialog.dialog-keys { width: min(600px, calc(100vw - 32px)); height: min(580px, calc(100vh - 32px)); padding: 0; gap: 0; background: var(--search); box-shadow: none; }
 .dialog-keys > .dialog-title { position: relative; padding: 24px 24px 0; }
+.dialog-keys > .dialog-title > span { display: block; margin-inline-end: 28px; }
 .dialog-keys .keys-close { position: absolute; inset-inline-end: 12px; top: 21.5px; }
 .dialog-keys > .dialog-body { display: flex; flex-direction: column; flex: 1; gap: 0; min-height: 0; }
 .keys-search {
@@ -120,4 +119,9 @@ textarea.text-field { min-height: 80px; resize: vertical; }
 }
 .keys-none { margin: 16px 0; }
 .keys-foot { flex: none; height: 60px; padding: 16px 24px; }
-.keys-guide { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding-block: 0; padding-inline: 12px 16px; margin-inline-start: -12px; border-radius: 14px; font-weight: 400; }
+.keys-guide {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 28px;
+  padding-block: 0; padding-inline: 12px 16px; margin-inline-start: -12px; border-radius: 14px; font-weight: 400;
+}
+/* With no spaces in it a Japanese or a Chinese line counted as one word, and ran past the window on a phone. */
+.keys-guide:is(:lang(ja), :lang(zh)) { word-break: normal; }

@@ -4,6 +4,7 @@
 // and opened as in any list, its bar standing where another is made. A
 // workspace is seen in a window over the page (WorkspaceWindow.tsx).
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { api, type DriveFile, type Workspace } from "../api";
 import { PromptDialog } from "../dialogs/Dialog";
 import { useActions } from "../files/actions";
@@ -130,7 +131,14 @@ export function Workspaces({ opened = null }: { opened?: string | null }) {
           </section>
         )}
       </ViewList>
-      {shown && <WorkspaceWindow workspace={shown} picking={picking} onClose={() => open(null)} onRename={() => rename(shown)} onHide={() => hide(shown)} onDelete={() => remove(shown, () => open(null))} />}
+      <Boxes>
+        {shown && (
+          <WorkspaceWindow
+            workspace={shown} atAddress picking={picking} onClose={() => open(null)}
+            onRename={() => rename(shown)} onHide={() => hide(shown)} onDelete={() => remove(shown, () => open(null))}
+          />
+        )}
+      </Boxes>
       {menu && <Menu items={menu.items} x={menu.x} y={menu.y} onClose={() => setMenu(null)} className={menu.file ? "item-menu" : undefined} />}
     </div>
   );

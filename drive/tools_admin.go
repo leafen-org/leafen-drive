@@ -223,6 +223,23 @@ func adminTools() []agenttools.Tool {
 			},
 		},
 		{
+			Name: "drive-admin-erase-deleted-files", Title: "Erase files deleted forever and deleted shared drives now", RouteAsks: true,
+			Description: "Erases the files deleted forever and the deleted shared drives, with everything in them, that drive-admin-get-deleted-storage " +
+				"counted, before their 25 days are over, so that the server's disk gets their room back within minutes: they can't be restored any " +
+				"more. What a hold or a retention rule keeps stays, and so does what was deleted since. For the server's administrators.",
+			Input: schema(map[string]any{"upTo": text("The upTo of drive-admin-get-deleted-storage's answer.")}, "upTo"),
+			Request: func(ctx context.Context, arguments json.RawMessage) (*http.Request, error) {
+				var in struct{ UpTo string }
+				if err := decode(arguments, &in); err != nil {
+					return nil, err
+				}
+				if in.UpTo == "" {
+					return nil, errors.New("give upTo, from drive-admin-get-deleted-storage")
+				}
+				return toolRequest(ctx, storageEraseHTTPMethod, storageErasePath, url.Values{}, storageEraseWire{UpTo: in.UpTo}, "")
+			},
+		},
+		{
 			Name: "drive-admin-move-shared-drive", Title: "Move a shared drive to an org unit", RouteAsks: true,
 			Description: "Moves a shared drive to another org unit in Leafen Drive's admin console, so that unit's settings hold " +
 				"for it. For the server's administrators.",

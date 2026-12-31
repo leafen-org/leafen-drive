@@ -277,33 +277,28 @@ func (term vaultTerm) ask(ctx context.Context, api *API) (string, []any, error) 
 
 // findFor reads what a search finds after a place, most of them, the last
 // changed first, each with what keeps it.
-func (api *API) findFor(ctx context.Context, search vaultSearch, after string, most int) (found []foundFile, next string, err error) {
-	db := api.store.DB()
-	deciding, err := api.keeper(ctx, db)
+func (api *API) findFor(ctx context.Context, q querier, search vaultSearch, after string, most int) (found []foundFile, next string, err error) {
+	deciding, err := api.keeper(ctx, q)
 	if err != nil {
 		return nil, "", err
 	}
 	var matters *keeper
 	if search.held != "" {
-		if matters, err = api.holdsOf(ctx, search.held); err != nil {
+		if matters, err = api.holdsOf(ctx, q, search.held); err != nil {
 			return nil, "", err
 		}
 	}
 	// Holds leave out what they don't keep, so more is read until there is
 	// enough, twice as much each time: each reading goes over all the search is of.
 	for size := most; len(found) < most; size = min(2*size, vaultReadMost) {
-		page, err := api.findPage(ctx, search, after, size)
+		page, err := api.findPage(ctx, q, search, after, size)
 		if err != nil {
 			return nil, "", err
 		}
 		for _, one := range page {
 			after = one.Modified + "|" + one.ID
-			item, _, err := keptFileOf(ctx, db, one.ID)
-			if err != nil {
-				return nil, "", err
-			}
 			if matters != nil {
-				_, held, err := matters.until(ctx, item)
+				_, held, err := matters.untilOf(ctx, one.ID)
 				if err != nil {
 					return nil, "", err
 				}
@@ -312,7 +307,7 @@ func (api *API) findFor(ctx context.Context, search vaultSearch, after string, m
 				}
 			}
 			if deciding != nil {
-				until, held, err := deciding.until(ctx, item)
+				until, held, err := deciding.untilOf(ctx, one.ID)
 				if err != nil {
 					return nil, "", err
 				}
@@ -332,24 +327,23 @@ func (api *API) findFor(ctx context.Context, search vaultSearch, after string, m
 }
 
 // holdsOf is a keeper by one matter's holds alone.
-func (api *API) holdsOf(ctx context.Context, matter string) (*keeper, error) {
-	db := api.store.DB()
-	deciding := &keeper{api: api, q: db, members: map[string][]string{}, groups: map[string][]string{}, in: map[string][]string{}}
+func (api *API) holdsOf(ctx context.Context, q querier, matter string) (*keeper, error) {
+	deciding := &keeper{api: api, q: q, members: map[string][]string{}, groups: map[string][]string{}, in: map[string][]string{}}
 	var err error
-	if deciding.holds, err = vaultHolds(ctx, db, matter); err != nil {
+	if deciding.holds, err = vaultHolds(ctx, q, matter); err != nil {
 		return nil, err
 	}
 	deciding.units, err = api.directory.Units(ctx)
 	return deciding, err
 }
 
-func (api *API) findPage(ctx context.Context, search vaultSearch, after string, most int) ([]foundFile, error) {
+func (api *API) findPage(ctx context.Context, q querier, search vaultSearch, after string, most int) ([]foundFile, error) {
 	asked, args := search.ask(), search.asks(most)
 	if after != "" {
 		modified, id, _ := strings.Cut(after, "|")
 		asked, args = search.ask(`(e.modified_time < ? OR e.modified_time = ? AND e.id > ?)`), search.asks(modified, modified, id, most)
 	}
-	rows, err := api.store.DB().QueryContext(ctx, asked+` ORDER BY e.modified_time DESC, e.id LIMIT ?`, args...)
+	rows, err := q.QueryContext(ctx, asked+` ORDER BY e.modified_time DESC, e.id LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -390,7 +384,7 @@ func (api *API) searchMatter(response http.ResponseWriter, request *http.Request
 		writeFailure(response, err)
 		return
 	}
-	found, next, err := api.findFor(ctx, search, wanted.PageToken, vaultPage)
+	found, next, err := api.findFor(ctx, api.store.DB(), search, wanted.PageToken, vaultPage)
 	if err != nil {
 		writeBackendError(response, err)
 		return

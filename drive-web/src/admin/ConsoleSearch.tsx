@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { fieldEnter, imeComposing } from "@leafen/shared-web/fieldKeyBoundary";
 import { offeredFor, type FoundFor } from "@leafen/shared-web/foundFor";
+import { foundByName, isNamedSo, soNamedFirst } from "@leafen/shared-web/soNamed";
 import { t } from "../i18n";
 import { Icon, type IconName } from "../icons";
 import { adminApi } from "./adminApi";
@@ -24,7 +25,7 @@ function places(data: AdminData, text: string): Found[] {
     ["dataprotection", "dlp.title", "shield"], ["dataprotection/detectors", "dlp.detectors", "shield"], ["alertcenter", "dlp.alertCenter", "shield"], ["reports", "admin.reports.title", "shield"],
     ["guests", "admin.guests", "people"], ["trust", "trust.title", "shield"], ["retention", "vault.retention", "lock"], ["matters", "vault.matters", "lock"]] as const).map(([path, title, icon]) => ({ path, name: t(title), kind: "", icon }));
   const units = data.units.map((unit): Found => ({ path: "orgunits", name: unitName(data, unit), kind: t("admin.units"), icon: "people" }));
-  const found = [...rest, ...settings, ...units].filter((each) => each.name.toLowerCase().includes(text));
+  const found = foundByName([...rest, ...settings, ...units], text, (each) => each.name);
   return found.filter((each, at) => found.findIndex((other) => other.path === each.path && other.name === each.name) === at).slice(0, 8);
 }
 
@@ -39,17 +40,23 @@ export function ConsoleSearch({ data, open }: { data: AdminData; open: (path: st
   const setAt = (next: number) => setChosen(found?.[next] ? nameOf(found[next]) : null);
   const { open: listing, setOpen: setListing, box, list: lines } = useFoundOpen(at);
   const list = useId();
-  const text = useSettled(typed.trim().toLowerCase());
+  const text = useSettled(typed.trim());
   useEffect(() => {
     if (!listing || !text) return setRead(null);
     let live = true;
-    const here = places(data, text);
-    setChosen(here[0] ? nameOf(here[0]) : null);
+    const here = places(data, text), first = here[0] ? nameOf(here[0]) : null;
+    setChosen(first);
     setRead({ words: text, all: here });
-    Promise.all([adminApi.users({ text, most: 6 }), adminApi.groups({ text, most: 4 })]).then(([users, groups]) => live && setRead({ words: text, all: [
-      ...users.users.map((user): Found => ({ path: `users/${user.id}`, name: called(user), kind: user.primaryEmail, icon: "people" })),
-      ...groups.groups.map((group): Found => ({ path: `groups/${encodeURIComponent(group.id)}`, name: group.name, kind: t("admin.groups"), icon: "people" })), ...here,
-    ] }), () => undefined);
+    Promise.all([adminApi.users({ text, most: 6 }), adminApi.groups({ text, most: 4 })]).then(([users, groups]) => {
+      if (!live) return;
+      const all = soNamedFirst([
+        ...users.users.map((user): Found => ({ path: `users/${user.id}`, name: called(user), kind: user.primaryEmail, icon: "people" })),
+        ...groups.groups.map((group): Found => ({ path: `groups/${encodeURIComponent(group.id)}`, name: group.name, kind: t("admin.groups"), icon: "people" })), ...here,
+      ], text, (each) => [each.name, each.kind]);
+      // One so named is what is meant, unless another was gone to meanwhile.
+      if (isNamedSo(all[0]?.name, text) && !isNamedSo(here[0]?.name, text)) setChosen((now) => (now === null || now === first ? nameOf(all[0]!) : now));
+      setRead({ words: text, all });
+    }, () => undefined);
     return () => {
       live = false;
     };

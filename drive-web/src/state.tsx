@@ -145,9 +145,11 @@ export function usePlacesFolded(detailsOpen: boolean): boolean {
 /** How long after something changed the storage used is read again, with whatever else changed meanwhile. */
 const USED_AGAIN_MS = 800;
 
-/** What the person's storage holds, kept up with what is done here and what is heard of from elsewhere (`seen`). */
-function useStorage(first: About["storageQuota"], seen: string): About["storageQuota"] {
-  const [quota, setQuota] = useState(first);
+type AboutNow = Pick<About, "storageQuota" | "leafenRequestsWaiting">;
+
+/** What the person's storage holds, and how many requests wait for their answer, kept up with what is done here and what is heard of from elsewhere (`seen`). */
+function useAboutNow(first: About, seen: string): AboutNow {
+  const [about, setAbout] = useState<AboutNow>(() => ({ storageQuota: first.storageQuota, leafenRequestsWaiting: first.leafenRequestsWaiting }));
   const before = useRef(seen);
   const waits = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -155,11 +157,11 @@ function useStorage(first: About["storageQuota"], seen: string): About["storageQ
     before.current = seen;
     waits.current ??= window.setTimeout(() => {
       waits.current = undefined;
-      void api.storageQuota().then((read) => setQuota((now) => (JSON.stringify(now) === JSON.stringify(read) ? now : read)), () => undefined);
+      void api.aboutNow().then((read) => setAbout((now) => (JSON.stringify(now) === JSON.stringify(read) ? now : read)), () => undefined);
     }, USED_AGAIN_MS);
   }, [seen]);
   useEffect(() => () => (window.clearTimeout(waits.current), void (waits.current = undefined)), []);
-  return quota;
+  return about;
 }
 
 export function DriveProvider({ about: first, initialSettings, children }: { about: About; initialSettings: Settings; children: ReactNode }) {
@@ -196,8 +198,8 @@ export function DriveProvider({ about: first, initialSettings, children }: { abo
   const [layout, setLayoutState] = useState<"list" | "grid">(() => (localStorage.getItem("leafen:drive:layout") === "grid" ? "grid" : "list"));
   const [tick, setTick] = useState(0);
   const [aside, setAside] = useState(0);
-  const storageQuota = useStorage(first.storageQuota, `${tick} ${aside} ${useHeard(false)}`);
-  const about = useMemo(() => ({ ...first, storageQuota }), [first, storageQuota]);
+  const aboutNow = useAboutNow(first, `${tick} ${aside} ${useHeard(false)}`);
+  const about = useMemo(() => ({ ...first, ...aboutNow }), [first, aboutNow]);
   const timers = useRef(new Map<number, number>());
 
   const dismiss = useCallback((id: number) => {

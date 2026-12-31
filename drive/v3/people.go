@@ -1,11 +1,13 @@
 package v3
 
 import (
+	"context"
 	"maps"
 	"net/http"
 	"slices"
 	"strings"
 
+	"leafen.org/leafen/internal/account"
 	"leafen.org/leafen/internal/directory"
 )
 
@@ -66,13 +68,14 @@ func (api *API) people(response http.ResponseWriter, request *http.Request, pers
 			named = append(named, groupOf(group))
 		}
 	}
-	writeFields(response, "*", personListWire{Kind: "drive#personList", People: list, Groups: named})
+	writeFields(response, "*", personListWire{Kind: "drive#personList", People: list, Groups: named, NotEveryone: !sight.FindsEveryone()})
 }
 
 // peopleNamed answers people.list for accounts and groups named by their IDs
 // (id, groupId): those of them the person finds, as the directory shows them,
 // for a screen that holds IDs alone — a search opened from its address — to
-// call them by name. One they don't find is left out, as one who isn't there.
+// call them by name. One they don't find is left out, as one who isn't there,
+// and only the accounts this server has none of are told apart (accountsMissing).
 func (api *API) peopleNamed(response http.ResponseWriter, request *http.Request, person member) {
 	ctx, query := request.Context(), request.URL.Query()
 	if len(query["id"])+len(query["groupId"]) > peopleNamedMost {
@@ -94,6 +97,11 @@ func (api *API) peopleNamed(response http.ResponseWriter, request *http.Request,
 		writeBackendError(response, err)
 		return
 	}
+	unknown, err := api.accountsMissing(ctx, slices.DeleteFunc(query["id"], func(id string) bool { return found[id].ID != "" }))
+	if err != nil {
+		writeBackendError(response, err)
+		return
+	}
 	list, named := []personWire{}, []groupWire{}
 	for _, id := range slices.Sorted(maps.Keys(found)) {
 		list = append(list, personOf(found[id]))
@@ -101,7 +109,28 @@ func (api *API) peopleNamed(response http.ResponseWriter, request *http.Request,
 	for _, group := range groups {
 		named = append(named, groupOf(group))
 	}
-	writeFields(response, "*", personListWire{Kind: "drive#personList", People: list, Groups: named})
+	writeFields(response, "*", personListWire{Kind: "drive#personList", People: list, Groups: named, UnknownIDs: unknown})
+}
+
+// accountsMissing answers those of the IDs no account of this server has, each
+// once and in order: whoever comes upon an account's ID in a file learns that
+// nobody here can be the one it names.
+func (api *API) accountsMissing(ctx context.Context, ids []string) ([]string, error) {
+	missing := map[string]bool{}
+	for _, id := range ids {
+		missing[id] = true
+	}
+	if len(missing) == 0 || api.checks.Accounts == nil {
+		return nil, nil
+	}
+	there, err := api.checks.Accounts(ctx, account.AccountsWanted{IDs: slices.Collect(maps.Keys(missing)), Most: len(missing)})
+	if err != nil {
+		return nil, err
+	}
+	for _, one := range there {
+		delete(missing, one.UserID)
+	}
+	return slices.Sorted(maps.Keys(missing)), nil
 }
 
 // personOf is someone of the organization as the directory shows them.

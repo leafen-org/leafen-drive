@@ -3,9 +3,11 @@
 // shared with others. Nothing is kept past its time, and nothing deleted before
 // it, until a rule says so.
 import { useCallback, useEffect, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { Dialog } from "../../dialogs/Dialog";
 import { formatWhen } from "../../format";
 import { NumberBox } from "@leafen/shared-web/numberBox";
+import { joinSentences } from "@leafen/shared-web/sentenceGap";
 import { language, t, type MessageKey } from "../../i18n";
 import { Icon } from "../../icons";
 import type { Label } from "../../labels/labelsApi";
@@ -13,6 +15,7 @@ import { Pick } from "../../OnePick";
 import { labelAdminApi } from "../labels/labelAdminApi";
 import { Crumbs, UnitPicker } from "../parts";
 import { bareId, failed, unitName, type AdminData, type Notify, type ScreenProps } from "../useAdmin";
+import { whatGoes } from "./retentionGoes";
 import { vaultApi, type RetentionRule } from "./vaultApi";
 import "./vault.css";
 import { labelled, listed } from "../../i18n/joined";
@@ -54,6 +57,8 @@ export function Retention({ data, notify }: ScreenProps) {
   const [kept, setKept] = useState<{ rules: RetentionRule[]; useCollaboratorsRules: boolean } | null>(null);
   const [editing, setEditing] = useState<RetentionRule | null>(null);
   const [removing, setRemoving] = useState<RetentionRule | null>(null);
+  // The owner's rules alone being chosen, while what only another's rule keeps would go.
+  const [leaving, setLeaving] = useState(false);
   const load = useCallback(() => void vaultApi.rules().then(setKept, failed(notify)), []);
   useEffect(load, [load]);
   // By the names the rules' labels go by in the list, and in a rule's own window.
@@ -62,6 +67,10 @@ export function Retention({ data, notify }: ScreenProps) {
   const standard = kept?.rules.find((rule) => rule.scope === "DEFAULT");
   const own = kept?.rules.filter((rule) => rule.scope !== "DEFAULT") ?? [];
   const run = (work: Promise<unknown>, said: string) => void work.then(() => (notify(said), setRemoving(null), load()), failed(notify));
+  const follow = (collaborators: boolean) => {
+    setLeaving(false);
+    run(vaultApi.useCollaborators(collaborators), t("admin.saved"));
+  };
   const row = (rule: RetentionRule) => (
     <tr key={rule.id} className="ac-opens" onClick={() => setEditing(rule)}>
       <td><button className="ac-link">{scopeSaid(data, rule, labels)}</button></td>
@@ -98,7 +107,8 @@ export function Retention({ data, notify }: ScreenProps) {
               <legend>{t("vault.collaborators")}</legend>
               {[true, false].map((on) => (
                 <label key={String(on)} className="ac-choice">
-                  <input type="radio" name="collaborators" checked={kept?.useCollaboratorsRules === on} onChange={() => run(vaultApi.useCollaborators(on), t("admin.saved"))} />
+                  <input type="radio" name="collaborators" checked={kept?.useCollaboratorsRules === on}
+                    onChange={() => (!on && kept?.rules.some((rule) => rule.scope === "ORG_UNIT") ? setLeaving(true) : follow(on))} />
                   {t(on ? "vault.collaboratorsOn" : "vault.collaboratorsOff")}
                 </label>
               ))}
@@ -106,7 +116,10 @@ export function Retention({ data, notify }: ScreenProps) {
           </div>
         </section>
       </div>
-      {editing && <RuleDialog key={editing.id} data={data} every={labels ?? []} rule={editing} close={() => setEditing(null)} done={() => (setEditing(null), notify(t("admin.saved")), load())} notify={notify} />}
+      <Boxes>
+        {editing && <RuleDialog key={editing.id} data={data} every={labels ?? []} rule={editing} rules={kept?.rules ?? []} notify={notify} close={() => setEditing(null)}
+          done={() => (setEditing(null), notify(t("admin.saved")), load())} />}
+      </Boxes>
       {removing && (
         <Dialog title={t("vault.removeRule")} onClose={() => setRemoving(null)} actions={
           <>
@@ -117,11 +130,29 @@ export function Retention({ data, notify }: ScreenProps) {
           <p>{t("vault.removeRuleBody", { scope: scopeSaid(data, removing, labels) })}</p>
         </Dialog>
       )}
+      {leaving && (
+        <Dialog title={t("vault.ownersOnlyAsk")} onClose={() => setLeaving(false)} actions={
+          <>
+            <button className="text-button" onClick={() => setLeaving(false)}>{t("admin.cancel")}</button>
+            <button className="text-button danger" onClick={() => follow(false)}>{t("admin.save")}</button>
+          </>
+        }>
+          <p>{t("vault.goesAtOnce")}</p>
+        </Dialog>
+      )}
     </>
   );
 }
 
-function RuleDialog({ data, every, rule: given, close, done, notify }: { data: AdminData; every: Label[]; rule: RetentionRule; close: () => void; done: () => void; notify: Notify }) {
+function RuleDialog({ data, every, rule: given, rules, close, done, notify }: {
+  data: AdminData;
+  every: Label[];
+  rule: RetentionRule;
+  rules: RetentionRule[];
+  close: () => void;
+  done: () => void;
+  notify: Notify;
+}) {
   const [rule, setRule] = useState(given);
   const labels = every.filter((label) => label.lifecycle.state === "PUBLISHED");
   const [agreed, setAgreed] = useState(false);
@@ -139,6 +170,7 @@ function RuleDialog({ data, every, rule: given, close, done, notify }: { data: A
   const asksFor = (label: Label) => `label.is('${label.id}')`;
   const condition = rule.labelCondition ?? "";
   const others = [...new Set([given.labelCondition ?? "", condition])].filter((one) => one && !labels.some((label) => asksFor(label) === one));
+  const goes = whatGoes(rule, given.id ? given : undefined, rules);
   const live = data.drives.filter((drive) => drive.status === "ACTIVE" || rule.sharedDriveIds?.includes(drive.id));
   return (
     <Dialog title={t(given.scope === "DEFAULT" ? "vault.defaultRule" : given.id ? "dlp.edit" : "vault.newRule")} onClose={close} actions={
@@ -211,7 +243,13 @@ function RuleDialog({ data, every, rule: given, close, done, notify }: { data: A
             </div>
           )}
         </fieldset>
-        {limited && <label className="ac-choice vault-agree"><input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />{t(rule.purgeAll ? "vault.agreeAll" : "vault.agree")}</label>}
+        {goes.length > 0 && <p id="vault-goes" className="vault-goes">{joinSentences(goes.map((word) => t(word)))}</p>}
+        {limited && (
+          <label className="ac-choice vault-agree">
+            <input type="checkbox" checked={agreed} aria-describedby={goes.length > 0 ? "vault-goes" : undefined} onChange={(event) => setAgreed(event.target.checked)} />
+            {t(rule.purgeAll ? "vault.agreeAll" : "vault.agree")}
+          </label>
+        )}
       </div>
     </Dialog>
   );

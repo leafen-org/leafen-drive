@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"io"
 
+	"leafen.org/leafen/internal/filetraces"
 	"leafen.org/leafen/leafen-drive/drive/thumbs"
 )
 
@@ -124,7 +125,7 @@ func jpegFacts(read *bufio.Reader) (image.Point, bool) {
 		return image.Point{}, false
 	}
 	for {
-		marker, err := jpegMarker(read)
+		marker, err := filetraces.JPEGMarker(read)
 		if err != nil || marker == 0xd9 || marker == 0xda {
 			return image.Point{}, false
 		}
@@ -269,7 +270,7 @@ func jpegCarried(read *bufio.Reader, out io.Writer) (int, error) {
 	}
 	quality := 0
 	for {
-		marker, err := jpegMarker(read)
+		marker, err := filetraces.JPEGMarker(read)
 		if err != nil {
 			return 0, err
 		}
@@ -291,8 +292,8 @@ func jpegCarried(read *bufio.Reader, out io.Writer) (int, error) {
 		case marker == 0xdb:
 			quality = max(quality, jpegQuality(body))
 		case marker == 0xe0 || marker == 0xe2:
-			if kept, ok := jpegSegment(marker, body); ok {
-				if err := writeJPEGSegment(out, marker, kept); err != nil {
+			if kept, ok := filetraces.JPEGSegment(marker, body); ok {
+				if err := filetraces.WriteJPEGSegment(out, marker, kept); err != nil {
 					return 0, err
 				}
 			}

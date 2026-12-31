@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"leafen.org/leafen/internal/account"
 	"leafen.org/leafen/leafen-drive/drive/guarded"
 )
 
@@ -160,6 +161,12 @@ func (api *API) tellTurn() (next time.Time) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	db, now := api.store.DB(), time.Now()
+	if api.workHeld() {
+		return now.Add(heldLook)
+	}
+	if err := api.channelsRestored(ctx, now); err != nil {
+		return now.Add(time.Minute)
+	}
 	newest, err := api.nextChange(ctx)
 	if err != nil {
 		return now.Add(time.Minute)
@@ -207,7 +214,7 @@ func (api *API) tellTurn() (next time.Time) {
 // another, answering when it is to be looked at again, if by itself.
 func (api *API) tellChannel(ctx context.Context, one *channelRow, newest int64) time.Time {
 	db := api.store.DB()
-	alive, err := api.signInAlive(ctx, one.userID, one.signIn)
+	alive, err := api.signInAlive(ctx, one.userID, one.signIn, account.GradeRead)
 	if err != nil {
 		return time.Now().Add(time.Minute)
 	}
@@ -219,6 +226,10 @@ func (api *API) tellChannel(ctx context.Context, one *channelRow, newest int64) 
 		if one.waiting != "" {
 			if at := time.UnixMilli(one.due); time.Now().Before(at) {
 				return at
+			}
+			// Told by the server that has the drive's data now, where it is another's (work_held.go).
+			if api.workHeld() {
+				return time.Now().Add(heldLook)
 			}
 			if taken := api.sendChannel(ctx, one); !taken && one.tries < len(channelWaits) {
 				due := time.Now().Add(channelWaits[one.tries])

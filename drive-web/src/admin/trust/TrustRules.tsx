@@ -2,6 +2,7 @@
 // settings for sharing outside the organization while they are on. The two
 // standard ones are only turned on and off.
 import { useCallback, useEffect, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { endOf } from "@leafen/shared-web/readingSides";
 import { Dialog } from "../../dialogs/Dialog";
 import { formatWhen } from "../../format";
@@ -106,7 +107,7 @@ export function TrustRules({ data, notify }: ScreenProps) {
           <p>{t(trust.enabled ? "trust.offBody" : "trust.onBody")}</p>
         </Dialog>
       )}
-      {editing && <RuleDialog key={editing.id} data={data} rule={editing} close={() => setEditing(null)} done={() => (setEditing(null), notify(t("admin.saved")), load())} notify={notify} />}
+      <Boxes>{editing && <RuleDialog key={editing.id} data={data} rule={editing} close={() => setEditing(null)} done={() => (setEditing(null), notify(t("admin.saved")), load())} notify={notify} />}</Boxes>
     </>
   );
 }

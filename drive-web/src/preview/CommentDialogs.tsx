@@ -87,6 +87,7 @@ export function AccessForNamed({ file, people, onAnswer }: { file: DriveFile; pe
               <input type="radio" name="access" checked={choice === way} onChange={() => setChoice(way)} />
               {way === "audience" ? t("comment.shareWithOrganization", { name: wider.name }) : t("share.openToAnyone")}
             </label>
+            {way === "audience" && wider.audience?.everyone && <div className="pv-access-more"><span className="pick-hint">{t("share.serverWho")}</span></div>}
             <div className="pv-access-more">{pick(wide, setWide, choice === way)}</div>
           </Fragment>
         ))}

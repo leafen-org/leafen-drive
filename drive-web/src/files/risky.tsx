@@ -7,6 +7,7 @@
 // person's everyday files too, only where someone else did.
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Apart } from "@leafen/shared-web/boxFault";
 import { FOLDER, type DriveFile } from "../api";
 import { Dialog } from "../dialogs/Dialog";
 import { t } from "../i18n";
@@ -110,12 +111,12 @@ export function useAskedFirst(): [ReactNode, (files: DriveFile[], download: () =
     else download();
   };
   const close = () => setAsking(null);
-  const over = asking && createPortal(
+  const over = asking && <Apart onClose={close}>{createPortal(
     // Escape stops here, so the window under it stays open.
     <div onKeyDown={(event) => event.key === "Escape" && (event.stopPropagation(), close())}>
       <RiskDialog files={asking.files} onDownload={asking.download} onClose={close} />
     </div>,
     document.body,
-  );
+  )}</Apart>;
   return [over, begin];
 }

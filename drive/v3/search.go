@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"leafen.org/leafen/internal/keptroom"
 	"leafen.org/leafen/internal/searchengine"
 	"leafen.org/leafen/leafen-drive/drive/guarded"
 	"leafen.org/leafen/leafen-drive/drive/store"
@@ -110,6 +111,10 @@ func (api *API) catchUpTurn(ctx context.Context, until time.Time) (bool, error) 
 	db := api.store.DB()
 	var turns *pace
 	for read := 0; read < catchUpMost; read += reindexTurn {
+		// A search doesn't wait for it, and says it is incomplete.
+		if api.searchWaits() {
+			return !until.IsZero(), nil
+		}
 		if read > 0 {
 			if !until.IsZero() && time.Now().After(until) {
 				return true, nil
@@ -171,13 +176,18 @@ func (api *API) catchUpTurn(ctx context.Context, until time.Time) (bool, error) 
 }
 
 // reindexInParts writes items as they are now, no more in one write than
-// reindexBytes of their words.
+// reindexBytes of their words, those of what is gone as well: what marks them
+// gone is about as long as they are. A disk that is short takes less in one.
 func (api *API) reindexInParts(ctx context.Context, index searchengine.Index, ids []string) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err := api.store.DB().QueryContext(ctx, `SELECT j.key, COALESCE((SELECT octet_length(t.text) FROM file_texts t WHERE t.file_id = j.value), 0)
-		FROM json_each(?) j ORDER BY j.key`, listed(ids))
+	most := int64(reindexBytes)
+	if keptroom.Short() {
+		most = turnText / 4
+	}
+	rows, err := api.store.DB().QueryContext(ctx, `SELECT j.key, COALESCE((SELECT octet_length(t.text) FROM file_texts t WHERE t.file_id = j.value),
+		(SELECT octet_length(t.text) FROM purged_texts t WHERE t.file_id = j.value), 0) FROM json_each(?) j ORDER BY j.key`, listed(ids))
 	if err != nil {
 		return err
 	}
@@ -189,7 +199,7 @@ func (api *API) reindexInParts(ctx context.Context, index searchengine.Index, id
 			rows.Close()
 			return err
 		}
-		if at > from && held+size > reindexBytes {
+		if at > from && held+size > most {
 			parts, held, from = append(parts, ids[from:at]), 0, at
 		}
 		held += size
@@ -269,6 +279,8 @@ func (api *API) reindex(ctx context.Context, index searchengine.Index, ids ...st
 			}
 		}
 	}
+	// On a full disk this waits for room, in none of what is kept for deleting:
+	// what is gone is found by nobody meanwhile, and it takes long.
 	if err := index.Remove(ctx, gone...); err != nil {
 		return err
 	}

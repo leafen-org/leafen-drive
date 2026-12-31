@@ -2,11 +2,13 @@
   "schemaVersion": 1,
   "name": "drive-storage",
   "readers": [
-    { "goDir": "drive", "goPackage": "drive", "methods": ["storage.users"] }
+    { "goDir": "drive", "goPackage": "drive", "records": ["StorageErase"], "methods": ["storage.users", "storage.deleted", "storage.deleted.erase"] }
   ],
   "methods": [
     { "goName": "storageGet", "tsName": "get", "name": "storage.get", "http": { "method": "GET", "path": "/drive/admin/leafen/v1/storage" }, "answer": "StorageUse" },
-    { "goName": "storageUsers", "tsName": "users", "name": "storage.users", "http": { "method": "GET", "path": "/drive/admin/leafen/v1/storage/users" }, "answer": "StorageUserList" }
+    { "goName": "storageUsers", "tsName": "users", "name": "storage.users", "http": { "method": "GET", "path": "/drive/admin/leafen/v1/storage/users" }, "answer": "StorageUserList" },
+    { "goName": "storageDeleted", "tsName": "deleted", "name": "storage.deleted", "http": { "method": "GET", "path": "/drive/admin/leafen/v1/storage/deleted" }, "answer": "StorageDeleted" },
+    { "goName": "storageErase", "tsName": "erase", "name": "storage.deleted.erase", "http": { "method": "POST", "path": "/drive/admin/leafen/v1/storage/deleted:erase" }, "request": "StorageErase", "answer": "StorageErased" }
   ],
   "records": [
     {
@@ -52,6 +54,42 @@
         { "goName": "Usage", "jsonName": "usageBytes", "goType": "int64", "tsType": "number" },
         { "goName": "Items", "jsonName": "itemCount", "goType": "int64", "tsType": "number" },
         { "goName": "Limit", "jsonName": "limitBytes", "goType": "*int64", "tsType": "number", "optional": true }
+      ]
+    },
+    {
+      "goName": "storageDeletedWire",
+      "tsName": "StorageDeleted",
+      "about": "What was deleted for good and is kept 25 days for the administrator to\nbring back, as it stands at a moment: the files and what they alone take of\nthe server's disk, and the deleted shared drives with what they take beside\nthem, those a hold or a retention rule keeps past it apart.",
+      "fields": [
+        { "goName": "UpTo", "jsonName": "upTo", "goType": "string", "tsType": "string", "about": "What this counted, for storage.deleted.erase to erase no more." },
+        { "goName": "Files", "jsonName": "fileCount", "goType": "int64", "tsType": "number" },
+        { "goName": "Bytes", "jsonName": "usageBytes", "goType": "int64", "tsType": "number" },
+        { "goName": "KeptFiles", "jsonName": "keptFileCount", "goType": "int64", "tsType": "number" },
+        { "goName": "KeptBytes", "jsonName": "keptBytes", "goType": "int64", "tsType": "number" },
+        { "goName": "Drives", "jsonName": "driveCount", "goType": "int64", "tsType": "number" },
+        { "goName": "DriveBytes", "jsonName": "driveBytes", "goType": "int64", "tsType": "number" },
+        { "goName": "KeptDrives", "jsonName": "keptDriveCount", "goType": "int64", "tsType": "number" },
+        { "goName": "KeptDriveBytes", "jsonName": "keptDriveBytes", "goType": "int64", "tsType": "number" }
+      ]
+    },
+    {
+      "goName": "storageEraseWire",
+      "tsName": "StorageErase",
+      "about": "Erases what storage.deleted counted, by its upTo: none of it can be brought\nback from then on.",
+      "fields": [
+        { "goName": "UpTo", "jsonName": "upTo", "goType": "string", "tsType": "string" }
+      ]
+    },
+    {
+      "goName": "storageErasedWire",
+      "tsName": "StorageErased",
+      "about": "What was erased, the bytes the disk gets back within minutes, and how many\nfiles and shared drives stay, which a hold or a retention rule keeps.",
+      "fields": [
+        { "goName": "Files", "jsonName": "fileCount", "goType": "int64", "tsType": "number" },
+        { "goName": "Bytes", "jsonName": "freedBytes", "goType": "int64", "tsType": "number" },
+        { "goName": "KeptFiles", "jsonName": "keptFileCount", "goType": "int64", "tsType": "number" },
+        { "goName": "Drives", "jsonName": "driveCount", "goType": "int64", "tsType": "number" },
+        { "goName": "KeptDrives", "jsonName": "keptDriveCount", "goType": "int64", "tsType": "number" }
       ]
     }
   ]

@@ -326,4 +326,5 @@ UPDATE revisions SET save_kind = 'saved' WHERE editor_saved = 1;
 	{version: 132, sql: kindsAsked},
 	{version: 133, sql: pdfLetters},
 	{version: 134, sql: editsToLeave},
+	{version: 135, sql: vaultComments},
 }

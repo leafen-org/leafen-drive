@@ -65,6 +65,12 @@ func keepAtRest(ctx context.Context, rest account.Rest) (keep account.Keep, err 
 	return keep, err
 }
 
+// HoldsInForce are the legal holds in force in the drive's file, which the
+// server asks of before all of it goes: as it resets.
+func HoldsInForce(ctx context.Context, db *sql.DB, hold func(of, name string)) error {
+	return v3.HoldsInForce(ctx, db, hold)
+}
+
 // keptForFiles keeps whoever still owns files in My Drive that aren't in the trash.
 func keptForFiles(ctx context.Context, db interface {
 	QueryRowContext(ctx context.Context, query string, arguments ...any) *sql.Row

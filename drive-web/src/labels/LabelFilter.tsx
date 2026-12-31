@@ -1,6 +1,7 @@
 // Searching by label: the chip over what a search found, with the labels to
 // choose from and what their fields say, and the advanced search's row.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { fieldEscape } from "@leafen/shared-web/fieldKeyBoundary";
 import { sidesOf } from "@leafen/shared-web/readingSides";
 import { t } from "../i18n";
@@ -31,7 +32,7 @@ export function LabelFilter({ asked, onChange }: { asked: LabelAsk[]; onChange: 
       <button className={`chip${named.length ? " on" : ""}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
         {named.length ? [named[0].properties.title, named.length > 1 && `+${named.length - 1}`].filter(Boolean).join(" ") : t("labels.title")} <Icon name="drop" size={18} />
       </button>
-      {open && <FilterPanel labels={labels} asked={asked} onClose={() => setOpen(false)} onApply={(next) => (setOpen(false), onChange(next))} />}
+      <Boxes>{open && <FilterPanel labels={labels} asked={asked} onClose={() => setOpen(false)} onApply={(next) => (setOpen(false), onChange(next))} />}</Boxes>
     </span>
   );
 }

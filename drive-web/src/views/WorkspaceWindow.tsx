@@ -4,6 +4,7 @@
 // the page's cards; files are added from a panel at the window's right, the
 // person's recent files first.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { serviceIconSrcSet, serviceIconUrl } from "@leafen/shared-web/serviceIcons";
 import { api, quoted, SHORTCUT, type DriveFile, type Workspace } from "../api";
 import { useDialogKeyboard } from "../dialogs/dialogKeyboard";
@@ -21,6 +22,7 @@ import { t } from "../i18n";
 import { Icon, KindIcon } from "../icons";
 import { Menu, type MenuItem } from "../Menu";
 import { kindsInParts, parted } from "../menuOrder";
+import { useCover } from "../preview/overPage";
 import { useEscape } from "../share/parts";
 import { itemOfRow, useFingers } from "../shell/fingers";
 import { pointOf } from "../shell/pointOf";
@@ -29,8 +31,8 @@ import { useIntoWorkspaces } from "./workspaceDeeds";
 import { windowKeys, type WorkspacePicking } from "./workspacePicking";
 import { useWorkspaceFiles, useWorkspaceFilesDeeds } from "./workspacesShown";
 
-export function WorkspaceWindow({ workspace, picking, onClose, onRename, onHide, onDelete }: {
-  workspace: Workspace; /** What is picked on the page, as its cards have it; over another page the window has its own. */ picking?: WorkspacePicking; onClose: () => void; onRename: () => void; onHide: () => void; onDelete: () => void;
+export function WorkspaceWindow({ workspace, atAddress = false, picking, onClose, onRename, onHide, onDelete }: {
+  workspace: Workspace; /** Its page's address names it: Back closes it as it leaves that. */ atAddress?: boolean; /** What is picked on the page, as its cards have it; over another page the window has its own. */ picking?: WorkspacePicking; onClose: () => void; onRename: () => void; onHide: () => void; onDelete: () => void;
 }) {
   const { fail, notify } = useDrive();
   const keyboard = useDialogKeyboard();
@@ -49,6 +51,7 @@ export function WorkspaceWindow({ workspace, picking, onClose, onRename, onHide,
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState<{ items: MenuItem[]; x: number; y: number } | null>(null);
   useEscape(() => (menu ? setMenu(null) : adding ? setAdding(false) : onClose()));
+  useCover(atAddress && adding ? () => setAdding(false) : null);
   const count = files?.length ?? workspace.fileCount;
   const title: MenuItem[] = [
     { label: t("workspaces.renameShort"), onSelect: onRename },
@@ -62,7 +65,7 @@ export function WorkspaceWindow({ workspace, picking, onClose, onRename, onHide,
     else if (failed.length) fail(failed[0].error);
   };
   return (
-    <div className={`scrim${adding ? " workspace-adding" : ""}`} onMouseDown={(event) => event.target === event.currentTarget && !adding && onClose()}>
+    <div className={`scrim${adding ? " workspace-adding" : ""}`} data-at-address={atAddress || undefined} onMouseDown={(event) => event.target === event.currentTarget && !adding && onClose()}>
       <div className="workspace-window" {...keyboard} aria-labelledby={undefined} aria-label={workspace.name}>
         <header className="workspace-window-head">
           <div className="grow">
@@ -134,7 +137,7 @@ export function WorkspaceWindow({ workspace, picking, onClose, onRename, onHide,
           </button>
         </footer>
       </div>
-      {adding && <AddToWorkspace room={WORKSPACE_MOST - count} onClose={() => setAdding(false)} onAdd={(picked) => void add(picked)} />}
+      <Boxes>{adding && <AddToWorkspace room={WORKSPACE_MOST - count} onClose={() => setAdding(false)} onAdd={(picked) => void add(picked)} />}</Boxes>
       {menu && <Menu items={menu.items} x={menu.x} y={menu.y} onClose={() => setMenu(null)} className="item-menu" />}
     </div>
   );

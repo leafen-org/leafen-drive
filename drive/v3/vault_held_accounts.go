@@ -53,6 +53,25 @@ func HeldAtRest(ctx context.Context, db querier, userID string, units func() ([]
 	return holdNames(holds, userID, units)
 }
 
+// HoldsInForce are the holds of the matters that aren't deleted, in a drive's
+// file open here or as it lies, each with its matter's name and its own.
+func HoldsInForce(ctx context.Context, db querier, hold func(of, name string)) error {
+	rows, err := db.QueryContext(ctx, `SELECT m.name, h.name FROM vault_holds h JOIN vault_matters m ON m.id = h.matter_id
+		WHERE m.state <> 'DELETED' ORDER BY m.name, h.name`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		of, name := "", ""
+		if err := rows.Scan(&of, &name); err != nil {
+			return err
+		}
+		hold(of, name)
+	}
+	return rows.Err()
+}
+
 // holdNames says whether one of the holds names a person, themselves or by a unit
 // they are in.
 func holdNames(holds []vaultHold, userID string, units func() ([]string, error)) (bool, error) {

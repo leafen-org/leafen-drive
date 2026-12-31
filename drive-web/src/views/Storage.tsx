@@ -17,6 +17,7 @@ import { ListEnd, usePages } from "../files/pages";
 import { useHeard } from "../files/following";
 import { usePickingFingers } from "../files/pickingFingers";
 import { usePicking } from "../files/picking";
+import { useSelectBand } from "../files/selectBand";
 import { fileEdits, keptFiles, orderOf, ruleFor } from "../files/shown";
 import { StorageBar } from "../files/StorageBar";
 import { formatSize } from "../format";
@@ -24,7 +25,7 @@ import { t } from "../i18n";
 import { Icon } from "../icons";
 import { Menu, type MenuItem } from "../Menu";
 import { DetailsButton } from "../shell/DetailsButton";
-import { offItems, ViewList, ViewTop } from "../shell/View";
+import { ViewList, ViewTop } from "../shell/View";
 import { useDrive } from "../state";
 import { useIntoWorkspaces } from "./workspaceDeeds";
 
@@ -56,6 +57,7 @@ export function Storage() {
   const picking = usePicking(files);
   const { selected, setSelected, clear, letGo, picked, select, anchor, setAnchor, cursor, setCursor } = picking;
   usePickingFingers(area, files, picking, actions.open);
+  const band = useSelectBand(selected, setSelected, letGo);
   const openMenu = (file: DriveFile, x: number, y: number) =>
     setMenu({
       items: fileMenu(selected.has(file.id) ? picked : [file], actions, {
@@ -74,7 +76,7 @@ export function Storage() {
   const used = formatSize(about.storageQuota.usage);
   const { usage, limit } = about.storageQuota;
   return (
-    <div className="file-view" ref={area} tabIndex={-1} onClick={(event) => offItems(event) && letGo()}>
+    <div className="file-view" ref={area} tabIndex={-1} {...band.hears}>
       <ViewTop>
         <div className="view-head storage-head">
           <h1 className="view-title">{t("nav.storage")}</h1>
@@ -150,6 +152,7 @@ export function Storage() {
             <ListEnd more={more} />
           </>
         )}
+        {band.box}
       </ViewList>
       {menu && <Menu items={menu.items} x={menu.x} y={menu.y} onClose={() => setMenu(null)} className="item-menu" />}
     </div>

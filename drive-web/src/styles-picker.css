@@ -36,7 +36,14 @@
 /* Under its picture, 14/20 in the text's own colour. */
 .picker-search-empty { display: grid; justify-items: center; gap: 12px; padding-top: 48px; color: var(--text); }
 .picker-search-empty p { margin: 0; font-size: 14px; line-height: 20px; }
-.tabs > .picker-find { align-self: center; margin: 7px 0 0; margin-inline-end: 13px; }
+/* Tabs of longer words stand closer on a phone, which leaves the search its place. */
+@media (max-width: 480px) {
+  .dialog-picker .tabs:not(:lang(ko), :lang(en)) { gap: 0; }
+  .dialog-picker .tabs:not(:lang(ko), :lang(en)) > .tab { flex: 1 1 auto; padding-inline: 3px; }
+  .dialog-picker .tabs:not(:lang(ko), :lang(en)) > .grow { display: none; }
+  .dialog-picker .tabs:not(:lang(ko), :lang(en)) > .picker-find { margin-inline-end: 4px; }
+}
+.tabs > .picker-find { flex: none; align-self: center; margin: 7px 0 0; margin-inline-end: 13px; }
 /* Rows from the dialog's left edge, rounded at their right end; the one picked says its name in the accent. */
 .dialog-picker .picker-row {
   min-height: 32px; padding-block: 2px; padding-inline: 15px 1px; gap: 12px; border-start-start-radius: 0; border-start-end-radius: 16px; border-end-end-radius: 16px;
@@ -53,6 +60,7 @@
 }
 .picker-path > img { flex: none; width: 26px; height: 17px; margin-inline-end: -2px; object-fit: contain; }
 .picker-path:has(> img), .picker-path > .here { color: var(--text); }
+.picker-path:has(> img) { height: auto; min-height: 28px; white-space: normal; }
 .picker-path > span { overflow: hidden; text-overflow: ellipsis; }
 .picker-path > svg { flex: none; }
 /* All locations walked: the way back where the tabs were, where one stands across the window over a line, a folder's columns, its rows

@@ -3,6 +3,7 @@
 // the way picked in it. The item's own folder stands where the list has it.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
+import { Apart } from "@leafen/shared-web/boxFault";
 import { sidesOf } from "@leafen/shared-web/readingSides";
 import type { DriveFile } from "../api";
 import { t } from "../i18n";
@@ -30,7 +31,7 @@ export function usePathFlyout(root: string): { point: (file: DriveFile, place: H
   /** The pointer left the place before the way came: once there, it goes as the pointer leaves it. */
   const leave = useCallback(() => void turn.current++, []);
   const close = useCallback(() => (turn.current++, setShown(null)), []);
-  return { point, leave, flyout: shown && <PathFlyout {...shown} root={root} onClose={close} /> };
+  return { point, leave, flyout: shown && <Apart onClose={close}><PathFlyout {...shown} root={root} onClose={close} /></Apart> };
 }
 
 function PathFlyout({ file, way, box, root, onClose }: Shown & { root: string; onClose: () => void }) {

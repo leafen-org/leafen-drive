@@ -1,7 +1,10 @@
 // A dialog over the page: a title, its body, and its buttons; Escape and a
-// click outside close it.
+// click outside close it. The press that opened it, made twice, answers
+// nothing in it (shared-web pressTwice.ts).
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Apart } from "@leafen/shared-web/boxFault";
 import { fieldEnter, fieldEscape } from "@leafen/shared-web/fieldKeyBoundary";
+import { noSecondPress } from "@leafen/shared-web/pressTwice";
 import { t } from "../i18n";
 import { useDrive, useDriveIfAny } from "../state";
 import { useDialogKeyboard } from "./dialogKeyboard";
@@ -13,10 +16,16 @@ type DialogProps = { title: ReactNode; children: ReactNode; actions?: ReactNode;
   /** It opens on the button that changes nothing: the other loses what is nowhere else. */ onStay?: boolean;
   /** All it asks is one choice: Enter on a choice answers with it. */ choice?: boolean };
 
-export function Dialog({ title, children, actions, wide = false, onClose, onItself = false, onStay = false, choice = false }: DialogProps) {
+/** Apart from the page: one that can't be drawn closes alone, as by Escape (shared-web boxFault.tsx). */
+export function Dialog({ onClose, ...its }: DialogProps) {
   // One that closes itself is drawn where no drive is open too, as a file read with no sign-in.
   const drive = useDriveIfAny();
   const close = onClose ?? drive?.closeDialog ?? (() => undefined);
+  return <Apart onClose={close}><OpenDialog {...its} close={close} /></Apart>;
+}
+
+function OpenDialog({ title, children, actions, wide = false, close, onItself = false, onStay = false, choice = false }: Omit<DialogProps, "onClose"> & { close: () => void }) {
+  const [notTwice] = useState(noSecondPress);
   const keyboard = useDialogKeyboard(onItself ? "" : onStay ? ".dialog-actions .text-button" : undefined, choice ? ".dialog-actions .primary" : undefined);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -27,7 +36,7 @@ export function Dialog({ title, children, actions, wide = false, onClose, onItse
     return () => window.removeEventListener("keydown", key);
   }, [close]);
   return (
-    <div className="scrim" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+    <div className="scrim" {...notTwice} onMouseDown={(event) => event.target === event.currentTarget && close()}>
       <div
         className={`dialog${wide ? (wide === true ? " dialog-wide" : ` dialog-${wide}`) : ""}`}
         {...keyboard}

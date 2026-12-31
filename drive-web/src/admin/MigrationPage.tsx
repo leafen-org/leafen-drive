@@ -2,6 +2,7 @@
 // how far it is and the press that brings it — its ZIPs, sent from this
 // window, or by an administrator's agent —, what was left out and why, the
 // sharing made again by who is who, and the report to keep.
+import { Boxes } from "@leafen/shared-web/boxFault";
 import { fileNameInLine } from "@leafen/shared-web/fileNames";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "../dialogs/Dialog";
@@ -71,13 +72,13 @@ export function MigrationPage({ id, notify }: ScreenProps & { id: string }) {
           </table>
         </section>
       </div>
-      {asking === "people" && <People one={one} onClose={() => setAsking(null)} onSave={(people) => run(migrationsApi.setPeople(id, people))} />}
+      <Boxes>{asking === "people" && <People one={one} onClose={() => setAsking(null)} onSave={(people) => run(migrationsApi.setPeople(id, people))} />}</Boxes>
       {asking === "settings" && (
         <Dialog wide title={t("migration.step4.title")} onClose={() => setAsking(null)}>
           <SettingsForm value={one.settings ?? {}} onSave={(settings) => run(migrationsApi.setSettings(id, settings))} onClose={() => setAsking(null)} />
         </Dialog>
       )}
-      {asking === "share" && <ShareAgain one={one} onClose={() => setAsking(null)} onPeople={() => setAsking("people")} onShare={(links, all) => run(migrationsApi.share(id, links, all))} />}
+      <Boxes>{asking === "share" && <ShareAgain one={one} onClose={() => setAsking(null)} onPeople={() => setAsking("people")} onShare={(links, all) => run(migrationsApi.share(id, links, all))} />}</Boxes>
       {asking === "remove" && (
         <Dialog title={t("migration.removeTitle")} onClose={() => setAsking(null)} actions={
           <>

@@ -13,6 +13,7 @@ import { PickedCount } from "../files/SelectionBar";
 import { useListKeys } from "../files/listKeys";
 import { usePickingFingers } from "../files/pickingFingers";
 import { letGoOfPick, stillToPick, usePicking } from "../files/picking";
+import { useSelectBand } from "../files/selectBand";
 import { LayoutToggle } from "../files/LayoutToggle";
 import { dateGroup } from "../files/dateGroups";
 import { ChipBar } from "../files/SearchChips";
@@ -26,7 +27,7 @@ import { Icon } from "../icons";
 import { Menu, type MenuItem } from "../Menu";
 import { go } from "../router";
 import { DetailsButton } from "../shell/DetailsButton";
-import { offItems, ViewList, ViewTop } from "../shell/View";
+import { ViewList, ViewTop } from "../shell/View";
 import { useDrive } from "../state";
 import { fileEdits, keptFiles, orderOf, ruleFor } from "../files/shown";
 import { useHeard } from "../files/following";
@@ -83,6 +84,7 @@ export function Trash({ driveId }: { driveId?: string }) {
   const [card, setCard] = useState<string | null>(null);
   const area = useRef<HTMLDivElement>(null);
   usePickingFingers(area, files, picking, actions.open);
+  const band = useSelectBand(selected, setSelected, letGo);
   useLayoutEffect(() => begin(), [driveId, tick, begin]);
   // Each folder an item was in is asked for once, its answer or its refusal
   // kept, however the answers come back.
@@ -136,7 +138,7 @@ export function Trash({ driveId }: { driveId?: string }) {
   const canEmpty = (files?.length ?? 0) > 0 && deletes;
   const can = (key: "canUntrash" | "canDelete") => picked.every((file) => file.capabilities?.[key] !== false);
   return (
-    <div className="file-view trash" ref={area} tabIndex={-1} onClick={(event) => offItems(event) && letGo()}>
+    <div className="file-view trash" ref={area} tabIndex={-1} {...band.hears}>
       <ViewTop>
         <div className="view-head">
           <h1 className="view-title">
@@ -171,7 +173,7 @@ export function Trash({ driveId }: { driveId?: string }) {
       </ViewTop>
       <ViewList of={driveId}>
         {/* While items are picked the notice steps aside for them; an empty trash has none. */}
-        {picked.length === 0 && Boolean(files?.length) && deletes && (
+        {picked.length === 0 && !band.holding && Boolean(files?.length) && deletes && (
           <div className="banner trash-banner">
             {app && <AppMark place={app} size={20} />}
             <span className="grow">{app ? t("apps.files.trashBody", { app: app.name }) : t("trash.banner")}</span>
@@ -226,6 +228,7 @@ export function Trash({ driveId }: { driveId?: string }) {
           <ListEnd more={more} />
           </>
         )}
+        {band.box}
       </ViewList>
       {menu && <Menu items={menu.items} x={menu.x} y={menu.y} onClose={() => setMenu(null)} className="item-menu" onEnd={menu.more} first={menu.more !== undefined} />}
     </div>

@@ -5,7 +5,7 @@
 // that alone. A folder that takes none of them, one of them or one inside it
 // among others, isn't shown as where they would go.
 import { useSyncExternalStore, type DragEvent } from "react";
-import { inlineSign, startOf } from "@leafen/shared-web/readingSides";
+import { startOf } from "@leafen/shared-web/readingSides";
 import type { DriveFile } from "../api";
 import { formatNumber } from "../i18n";
 import { keptOutOf } from "./goesInto";
@@ -29,7 +29,10 @@ export const takesCarried = (folder: DriveFile): boolean => {
   return !items.length || (others.length > 0 && keptOutOf(others, folder) === null);
 };
 
-/** How a drag ends; the row it began on may be gone by then, and hears of none, but no mouse moves while one is on. */
+/**
+ * How a drag ends; the row it began on may be gone by then, and hears of none, but no mouse moves while one is on. The
+ * move that began it may be told after it: one from before the drag ends nothing.
+ */
 const ENDS = ["dragend", "drop", "mousemove", "mousedown"];
 
 /** Takes hold of items: `held` is the one under the pointer, in the row or tile the event is of. */
@@ -40,12 +43,16 @@ export function carry(event: DragEvent, held: DriveFile, files: DriveFile[]): vo
   const card = dragCard(event.currentTarget.querySelector(".kind-icon"), held.name, ids.length);
   document.body.append(card);
   const face = card.firstElementChild!.getBoundingClientRect(), box = card.getBoundingClientRect();
-  // Held by its icon, wherever along a wide row it was taken.
-  event.dataTransfer.setDragImage(card, startOf(face) - box.left + inlineSign() * 24, face.top - box.top + 24);
+  // Held by the corner it begins at, wherever along a wide row it was taken: what it is let go on is read before it and over it.
+  event.dataTransfer.setDragImage(card, startOf(face) - box.left, face.top - box.top);
   // The browser has its picture once the event is over.
   window.setTimeout(() => card.remove());
   now(files, new Set(ids));
-  const ended = () => (ENDS.forEach((name) => window.removeEventListener(name, ended, true)), now([], none));
+  const ended = ({ type, timeStamp }: Event) => {
+    if (type === "mousemove" && timeStamp <= event.nativeEvent.timeStamp) return;
+    ENDS.forEach((name) => window.removeEventListener(name, ended, true));
+    now([], none);
+  };
   ENDS.forEach((name) => window.addEventListener(name, ended, true));
 }
 

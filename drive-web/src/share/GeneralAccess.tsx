@@ -54,11 +54,16 @@ export async function setGeneral(file: DriveFile, perms: Permission[], target: T
   for (const perm of own) if (perm !== same) await api.unshare(file.id, perm.id);
 }
 
+/** Whether a permission to a domain opens an item to the whole organization, not to a target audience of it. */
+const opensToEveryone = (perm: { displayName?: string; deleted?: boolean }) => !perm.displayName && !perm.deleted;
+
 /** Who may open an item by what it is opened to, and do what, as its row says under it: the organization's found by a search too. */
-export function generalBody(general?: { type: string; role?: string; allowFileDiscovery?: boolean }): string {
+export function generalBody(general?: { type: string; role?: string; allowFileDiscovery?: boolean; displayName?: string; deleted?: boolean }): string {
   if (!general || general.type === "restricted") return t("share.restrictedBody");
   const role = roleVerb(general.role ?? "reader");
   if (general.type === "anyone") return t("share.anyoneBody", { role });
+  // The organization goes by the server's name, which few who share have met: who that is, is said.
+  if (opensToEveryone(general)) return t(general.allowFileDiscovery ? "share.serverFoundBody" : "share.serverBody", { role });
   return t(general.allowFileDiscovery ? "share.organizationFoundBody" : "share.organizationBody", { role });
 }
 
@@ -135,11 +140,11 @@ export function GeneralAccess({ files, access, busy, onNow, onAsk }: {
       return warned.length === items.length ? "" : undefined;
     }, undefined, stays(items, wider(target)));
   /** Whom all of some items may be opened to, with what they are opened to now. */
-  const targets = (items: DriveFile[], now?: Permission): (Target & { name: string })[] => {
+  const targets = (items: DriveFile[], now?: Permission): (Target & { name: string; everyone?: boolean })[] => {
     const every = (may: (general: Partial<General>) => boolean) => items.every((file) => may(allowed.get(file.id) ?? {}));
     const offered = (allowed.get(items[0].id)?.targetAudiences ?? []).filter(({ domain }) => every((general) => Boolean(general.targetAudiences?.some((each) => each.domain === domain))));
-    const audiences = offered.map((each) => ({ scope: "domain" as Scope, domain: each.domain, name: audienceName(each, organization) }));
-    const kept = now?.type === "domain" && !audiences.some((each) => each.domain === now.domain) ? [{ ...targetOf(now), name: openedTo(now, organization) }] : [];
+    const audiences = offered.map((each) => ({ scope: "domain" as Scope, domain: each.domain, name: audienceName(each, organization), everyone: each.everyone }));
+    const kept = now?.type === "domain" && !audiences.some((each) => each.domain === now.domain) ? [{ ...targetOf(now), name: openedTo(now, organization), everyone: opensToEveryone(now) }] : [];
     const anyone = now?.type === "anyone" || every((general) => Boolean(general.scopes?.includes("anyone")));
     // Nor closed where a folder above opens it that isn't the person's to share, or any of several's: closing their own would leave that.
     const closes = items.every((item) => linksOf(item).every((perm) => (alone ? mayChangeOver(perm, null, above) : !foldersOver(perm, null).length)));
@@ -148,7 +153,7 @@ export function GeneralAccess({ files, access, busy, onNow, onAsk }: {
   const scopePicks = (items: DriveFile[], now: Target | null): Pick[] =>
     targets(items, items.length === 1 ? generalOf(access.get(items[0].id) ?? []) : undefined).flatMap((target, at, every): Pick[] => {
       const pick: Pick = {
-        label: target.name, choice: true, checked: isSame(now, target),
+        label: target.name, hint: target.everyone ? t("share.serverWho") : undefined, choice: true, checked: isSame(now, target),
         onPick: () => {
           if (isSame(now, target)) return;
           // What a folder above opens is closed on that folder.
@@ -228,9 +233,6 @@ export function GeneralAccess({ files, access, busy, onNow, onAsk }: {
   const role = opened.length && opened.every((perm) => perm.role === opened[0].role) ? opened[0].role : null;
   return (
     <section className="share-general">
-      <div className="share-section">
-        <h3>{t("share.general")}</h3>
-      </div>
       {files.length === 1 ? (
         row(files[0])
       ) : (

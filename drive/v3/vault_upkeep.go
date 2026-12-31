@@ -39,15 +39,9 @@ func (api *API) goingOf(ctx context.Context, tx *sql.Tx, ids []string, now time.
 	}
 	going := []string{}
 	for _, id := range ids {
-		item, there, err := keptFileOf(ctx, tx, id)
+		until, _, err := deciding.untilOf(ctx, id)
 		if err != nil {
 			return nil, err
-		}
-		until := time.Time{}
-		if there {
-			if until, _, err = deciding.until(ctx, item); err != nil {
-				return nil, err
-			}
 		}
 		if !until.After(now) {
 			going = append(going, id)
@@ -76,40 +70,30 @@ func (api *API) stillGoes(ctx context.Context, tx *sql.Tx, ids string, now time.
 	return err
 }
 
-// keptInDrive says whether something of a shared drive deleted is kept yet:
-// the drive then stays as it is, with who its members are, until nothing is.
-func (api *API) keptInDrive(ctx context.Context, drive string, now time.Time) (bool, error) {
+// keptInDrive says until when something of a shared drive deleted is kept yet,
+// the zero time where nothing is: till then the drive stays as it is, with who
+// its members are.
+func (api *API) keptInDrive(ctx context.Context, drive string, now time.Time) (until time.Time, err error) {
 	db := api.store.DB()
 	deciding, err := api.keeper(ctx, db)
 	if err != nil || deciding == nil {
-		return false, err
+		return time.Time{}, err
 	}
 	turns := newPace(ctx, db, &api.requests, upkeepTurn, upkeepMost)
 	for after := ""; ; {
 		ids, err := idsOf(ctx, db, `SELECT id FROM (SELECT id FROM files WHERE drive_id = ?1 AND mime_type NOT IN ('`+FolderType+`', '`+ShortcutType+`')
 			UNION SELECT id FROM purged_files WHERE drive_id = ?1) WHERE id > ?2 ORDER BY id LIMIT ?3`, drive, after, turns.size())
 		if err != nil || len(ids) == 0 {
-			return false, err
+			return time.Time{}, err
 		}
 		after = ids[len(ids)-1]
 		for _, id := range ids {
-			item, there, err := keptFileOf(ctx, db, id)
-			if err != nil {
-				return false, err
-			}
-			if !there {
-				continue
-			}
-			until, _, err := deciding.until(ctx, item)
-			if err != nil {
-				return false, err
-			}
-			if until.After(now) {
-				return true, keepFor(ctx, db, drive, until, now)
+			if until, _, err = deciding.untilOf(ctx, id); err != nil || until.After(now) {
+				return until, err
 			}
 		}
 		if err := turns.next(ctx); err != nil {
-			return false, err
+			return time.Time{}, err
 		}
 	}
 }
@@ -146,14 +130,7 @@ func (api *API) keepVersions(ctx context.Context, tx *sql.Tx, ids []string, now 
 		return err
 	}
 	for _, id := range files {
-		item, there, err := keptFileOf(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if !there {
-			continue
-		}
-		until, _, err := deciding.until(ctx, item)
+		until, _, err := deciding.untilOf(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -170,11 +147,12 @@ func (api *API) keepVersions(ctx context.Context, tx *sql.Tx, ids []string, now 
 }
 
 // forgetVersions lets go of the versions put aside of files nothing keeps
-// any more.
+// any more, and of what comments on them said (vault_comments).
 func (api *API) forgetVersions(ctx context.Context, now time.Time) error {
 	var files []string
 	return api.inWrites(ctx, func(size int) (ids []string, err error) {
-		files, err = idsOf(ctx, api.store.DB(), `SELECT DISTINCT file_id FROM vault_revisions WHERE `+notKept("'versions:' || file_id")+` LIMIT ?`,
+		files, err = idsOf(ctx, api.store.DB(), `SELECT file_id FROM (SELECT DISTINCT file_id FROM vault_revisions UNION SELECT DISTINCT file_id FROM vault_comments)
+			WHERE `+notKept("'versions:' || file_id")+` LIMIT ?`,
 			now.UTC().Format(timeLayout), size)
 		return files, err
 	}, func(tx *sql.Tx, _ string) error {
@@ -185,21 +163,16 @@ func (api *API) forgetVersions(ctx context.Context, now time.Time) error {
 		for _, id := range files {
 			until := time.Time{}
 			if deciding != nil {
-				item, there, err := keptFileOf(ctx, tx, id)
-				if err != nil {
+				if until, _, err = deciding.untilOf(ctx, id); err != nil {
 					return err
-				}
-				if there {
-					if until, _, err = deciding.until(ctx, item); err != nil {
-						return err
-					}
 				}
 			}
 			if until.After(now) {
 				if err := keepFor(ctx, tx, "versions:"+id, until, now); err != nil {
 					return err
 				}
-			} else if _, err := tx.ExecContext(ctx, `DELETE FROM vault_revisions WHERE file_id = ?`, id); err != nil {
+			} else if err := runOn(ctx, tx, id, `DELETE FROM vault_revisions WHERE file_id = ?`,
+				`DELETE FROM vault_comments WHERE file_id = ?`); err != nil {
 				return err
 			}
 		}

@@ -61,7 +61,7 @@ func (api *API) ServeApp(response http.ResponseWriter, request *http.Request, ru
 	}
 	// It is asked of no person, and tells none.
 	ctx = account.NewContext(ctx, account.Identity{UserID: AppAccount(run.App.ID), Name: run.App.Name, App: run.App, AppYes: true})
-	answer := &appAnswer{ResponseWriter: response, bytes: request.URL.Query().Get("alt") == "media"}
+	answer := &appAnswer{ResponseWriter: response, bytes: request.URL.Query().Get("alt") == "media", tells: forApp}
 	api.mux.ServeHTTP(answer, request.WithContext(context.WithValue(ctx, appRunKey{}, &run)))
 	answer.end()
 }
@@ -189,6 +189,8 @@ type appAnswer struct {
 	begun, reading bool
 	status         int
 	held           bytes.Buffer
+	// tells takes out of what it answers what the app isn't told.
+	tells func(value any)
 }
 
 // keptFromApps are the fields no answer to an app has: people's addresses and
@@ -201,7 +203,7 @@ func (answer *appAnswer) WriteHeader(status int) {
 		return
 	}
 	answer.begun, answer.status = true, status
-	answer.reading = !(answer.bytes && status < http.StatusMultipleChoices) && strings.HasPrefix(answer.Header().Get("Content-Type"), "application/json")
+	answer.reading = !(answer.bytes && status < http.StatusMultipleChoices) && answer.Header().Get("Content-Disposition") == "" && strings.HasPrefix(answer.Header().Get("Content-Type"), "application/json")
 	if !answer.reading {
 		answer.ResponseWriter.WriteHeader(status)
 	}
@@ -231,7 +233,7 @@ func (answer *appAnswer) end() {
 		writeBackendError(answer.ResponseWriter, err)
 		return
 	}
-	forApp(value)
+	answer.tells(value)
 	writeJSON(answer.ResponseWriter, answer.status, value)
 }
 

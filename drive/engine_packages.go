@@ -67,6 +67,11 @@ func readEnginePackage(files fs.FS) (enginePackage, error) {
 	if files == nil {
 		return enginePackage{}, errNoOffice
 	}
+	// With the pages its files open in as they go out (engine_screens.go), which its hash is made of too.
+	files, err := withSpokenPages(files)
+	if err != nil {
+		return enginePackage{}, err
+	}
 	manifest := struct {
 		Version string `json:"version"`
 	}{}

@@ -212,7 +212,8 @@ func (api *API) ask(ctx context.Context, q querier, person member, id string, wa
 		}
 		made = append(made, one.id)
 	}
-	return made, nil
+	// Those who may answer it see it come, wherever the file is on their screens.
+	return made, noteChange(ctx, q, item.ID)
 }
 
 // listProposals answers accessproposals.list: the open requests for an item,
@@ -371,6 +372,9 @@ func (api *API) resolveOn(ctx context.Context, q querier, person member, id, pro
 	default:
 		return invalid("Invalid value for action: " + wanted.Action)
 	}
-	_, err = q.ExecContext(ctx, `UPDATE access_proposals SET resolved_time = ?, resolution = ? WHERE id = ?`, Now(), outcome, proposalID)
-	return err
+	if _, err = q.ExecContext(ctx, `UPDATE access_proposals SET resolved_time = ?, resolution = ? WHERE id = ?`, Now(), outcome, proposalID); err != nil {
+		return err
+	}
+	// It waits for the others who might have answered it no more, access given or not.
+	return noteChange(ctx, q, item.ID)
 }
